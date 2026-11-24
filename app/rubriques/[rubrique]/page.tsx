@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Clock3, FlaskConical } from "lucide-react";
+import { AnimatedLink } from "../../../components/animated-link";
+import { CapyHero } from "../../../components/capy-hero";
+import { sectionArtwork } from "../../../lib/capy-sections";
+import { sections } from "../../../lib/sections";
+
+type SectionPageProps = { params: Promise<{ rubrique: string }> };
+
+const moduleHeadlines: Record<string, { first: string; second: string }> = {
+  logement: { first: "Pose tes", second: "valises!" },
+  formations: { first: "Trace ton", second: "parcours!" },
+  demarches: { first: "Fais simple", second: "et avance!" },
+  aides: { first: "Trouve", second: "tes aides!" },
+  evenements: { first: "Sors des", second: "sentiers!" },
+  agents: { first: "Imagine", second: "ton agent!" },
+};
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return sections.filter((section) => section.slug !== "mobilite").map((section) => ({ rubrique: section.slug }));
+}
+
+export async function generateMetadata({ params }: SectionPageProps): Promise<Metadata> {
+  const { rubrique } = await params;
+  const section = sections.find((item) => item.slug === rubrique);
+  return section ? { title: section.title, description: section.description } : {};
+}
+
+export default async function SectionPage({ params }: SectionPageProps) {
+  const { rubrique } = await params;
+  const section = sections.find((item) => item.slug === rubrique);
+  if (!section) notFound();
+  const { role, accent } = sectionArtwork(section.slug);
+  const Icon = section.icon;
+  const career = section.slug === "emploi" || section.slug === "candidatures";
+  const headline = career
+    ? { first: "Passons", second: "À l'action!" }
+    : moduleHeadlines[section.slug] ?? { first: "Ton cap", second: section.title };
+
+  return (
+    <div className="module-page">
+      <AnimatedLink className="return-link" href="/">Retour au tableau de bord</AnimatedLink>
+      <CapyHero page={career ? "career" : "module"} accent={career ? "orange" : accent}
+        id="section-title" {...headline}
+        accessibleTitle={section.title + " — " + headline.first + " " + headline.second}
+        kicker={career ? "Opportunités & carrière" : section.title}
+        description={career ? "Stages, alternances et CV : développe ton avenir avec Capy." : section.detail}
+        role={role} ornament={<Icon size={37} strokeWidth={2.2} />}>
+        <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>
+      </CapyHero>
+
+      <div className="module-grid">
+        <section className="module-card" aria-labelledby="module-status-title">
+          <span className="panel-icon" data-accent={career ? "orange" : accent}><Icon size={22} aria-hidden="true" /></span>
+          <h2 id="module-status-title">Fonctionnalité à venir</h2>
+          <p>Cette rubrique est accessible dans la démonstration. Ses outils seront ajoutés lors d’une prochaine étape.</p>
+        </section>
+
+        <section className="module-card example-card" aria-labelledby="module-example-title">
+          <p className="example-label"><FlaskConical size={16} aria-hidden="true" /> Exemple fictif</p>
+          <h2 id="module-example-title">{section.example.title}</h2>
+          <p>{section.example.detail}</p>
+        </section>
+      </div>
+    </div>
+  );
+}

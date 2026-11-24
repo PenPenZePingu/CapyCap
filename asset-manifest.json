@@ -1,0 +1,56 @@
+{
+  "app": "CapyCap",
+  "revision": "2026-11-23",
+  "description": "Inventaire de fichiers fournis par l’utilisateur, renommés et rangés pour un projet Next.js",
+  "character_base": "/capy/characters/capy-classique.png",
+  "characters": {
+    "capy-administratif": "/capy/characters/capy-administratif.png",
+    "capy-classique": "/capy/characters/capy-classique.png",
+    "capy-detente": "/capy/characters/capy-detente.png",
+    "capy-evenements": "/capy/characters/capy-evenements.png",
+    "capy-finances": "/capy/characters/capy-finances.png",
+    "capy-logement": "/capy/characters/capy-logement.png",
+    "capy-professionnel": "/capy/characters/capy-professionnel.png",
+    "capy-studieux": "/capy/characters/capy-studieux.png",
+    "capy-voyageur": "/capy/characters/capy-voyageur.png"
+  },
+  "animation_gifs": {
+    "capy-classique-celebration": "/capy/animations/capy-classique-celebration.gif",
+    "capy-classique-accueil": "/capy/animations/capy-classique-accueil.gif",
+    "capy-classique-reflexion": "/capy/animations/capy-classique-reflexion.gif",
+    "capy-classique-accueil-alternatif": "/capy/animations/capy-classique-accueil-alternatif.gif",
+    "capy-professionnel-travail": "/capy/animations/capy-professionnel-travail.gif",
+    "capy-professionnel-reussite": "/capy/animations/capy-professionnel-reussite.gif",
+    "capy-studieux-lecture": "/capy/animations/capy-studieux-lecture.gif",
+    "capy-voyageur-preparation": "/capy/animations/capy-voyageur-preparation.gif"
+  },
+  "fallback_posters": {
+    "capy-classique-celebration": "/capy/animations/capy-classique-celebration-poster.png",
+    "capy-classique-accueil": "/capy/animations/capy-classique-accueil-poster.png",
+    "capy-classique-reflexion": "/capy/animations/capy-classique-reflexion-poster.png",
+    "capy-classique-accueil-alternatif": "/capy/animations/capy-classique-accueil-alternatif-poster.png",
+    "capy-professionnel-travail": "/capy/animations/capy-professionnel-travail-poster.png",
+    "capy-professionnel-reussite": "/capy/animations/capy-professionnel-reussite-poster.png",
+    "capy-studieux-lecture": "/capy/animations/capy-studieux-lecture-poster.png",
+    "capy-voyageur-preparation": "/capy/animations/capy-voyageur-preparation-poster.png"
+  },
+  "reference_boards": {
+    "expressions-feuillee": "/capy/references/expressions-feuillee.webp",
+    "expressions-detail": "/capy/references/expressions-detail.webp",
+    "personnages-feuillee": "/capy/references/personnages-feuillee.webp",
+    "personnages-roles-4": "/capy/references/personnages-roles-4.webp"
+  },
+  "roles_without_isolated_assets": [
+    "capy-explorateur",
+    "capy-creatif"
+  ],
+  "native_rive_files": 0,
+  "warnings": [
+    "Les 8 animations sont des GIF, pas des fichiers Rive .riv.",
+    "Les quatre variantes tirées de la planche sont plus petites (256x256) que les PNG individuels (512x512).",
+    "Les planches de références ne sont pas des visuels individuels; ne pas les utiliser comme mascottes dans l’interface.",
+    "Les variantes explorateur et créatif sont uniquement représentées dans une planche générale et n’existent pas comme personnages individuels dans cet upload.",
+    "Les styles des différents GIF ne sont pas parfaitement identiques; sélectionner une animation par contexte sans prétendre à une continuité parfaite des proportions.",
+    "Les PNG sont des conversions des WebP fournis et un export de GIF; aucune reconstruction artistique n’a été effectuée."
+  ]
+}
