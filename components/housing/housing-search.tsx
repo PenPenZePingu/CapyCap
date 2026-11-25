@@ -1,7 +1,7 @@
 "use client";
 
 import { House } from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { choices, fields, matchListing, optionalFields, readCriteria,
   type Coordinates, type Criteria, type Field, type Intent, type Listing, type SearchResults } from "../../lib/housing/contract";
 import styles from "./housing.module.css";
@@ -99,11 +99,12 @@ function explain(listing: Listing, criteria: Criteria, anchor?: Coordinates) {
 
 function HousingField({ field, value, onChange }: { field: Field; value: string; onChange: (value: string) => void }) {
   const options = choices[field as keyof typeof choices];
-  return <label>{fields[field]}
-    {options ? <select value={value} onChange={(event) => onChange(event.target.value)}>
+  const name = useId();
+  return <label><span id={name}>{fields[field]}</span>
+    {options ? <select aria-labelledby={name} value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{field === "type" ? "Tous types" : "Sans préférence"}</option>
       {options.filter((item) => item !== "Ma position actuelle" || value === item).map((item) => <option key={item}>{item}</option>)}
-    </select> : <input value={value} maxLength={160} onChange={(event) => onChange(event.target.value)}
+    </select> : <input aria-labelledby={name} value={value} maxLength={160} onChange={(event) => onChange(event.target.value)}
       type={field === "moveIn" ? (value.length === 7 ? "month" : "date") : numbers.includes(field) ? "number" : "text"}
       min={field === "deposit" ? 0 : numbers.includes(field) ? 1 : undefined}
       max={field === "radius" ? 500 : undefined}

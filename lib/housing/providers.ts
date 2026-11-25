@@ -11,6 +11,7 @@ async function requestJson(url: string, provider: string, init: RequestInit) {
     const response = await fetch(url, { ...init, cache: "no-store", redirect: "error" });
     if (!response.ok) {
       await response.body?.cancel();
+      if ([401, 403].includes(response.status)) throw new HousingError("Accès " + provider + " refusé. Vérifie la configuration côté serveur.", 503);
       if ([429, 432, 433].includes(response.status)) throw new HousingError("Quota " + provider + " atteint. Réessaie plus tard.", 429);
       throw new HousingError(provider + " est momentanément indisponible.", 502);
     }
