@@ -106,7 +106,7 @@
 .combo label { margin-bottom: .3rem; }
 .comboInput { position: relative; }
 .comboInput input { padding-inline-end: 2.85rem !important; }
-.workspace .chevron {
+.combo .chevron {
   position: absolute;
   z-index: 1;
   inset: 2px 2px 2px auto;

@@ -1,0 +1,283 @@
+"use client";
+
+import { ArrowUpRight, Clock3, FileText, Search } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { careerApi } from "../../lib/career/client";
+import type { CareerIntent } from "../../lib/career/assistant";
+import { readCareerCriteria, type CareerCriteria, type CareerResults, type Opportunity } from "../../lib/career/contract";
+import { describeDeadline, dueGroup, extractDeadline, normalizeText } from "../../lib/career/dates";
+import { composeDocument, confirmedFacts } from "../../lib/career/document";
+import { includesTerm, matchOpportunity } from "../../lib/career/matching";
+import { useWorkspace } from "../../lib/personal/use-workspace";
+import { favoriteKey, patchTask, saveDocument, saveOpportunity, saveTask, setFavorite,
+  workspaceErrorEvent, type DocumentKind } from "../../lib/personal/workspace";
+import { CapyMascot } from "../capy-mascot";
+import { Applications } from "./applications";
+import { Documents } from "./documents";
+import { explanation, OpportunityCard } from "./opportunity-card";
+import { FilterFields, SearchFields } from "./search-fields";
+import styles from "./career.module.css";
+
+const tabs = { explorer: "Explorer les offres", dossiers: "Mes favoris et candidatures",
+  documents: "Mon profil et mes documents", veille: "Veille Cappy" } as const;
+type Tab = keyof typeof tabs;
+const sorts = { relevance: "Pertinence", date: "Publication", salary: "Rémunération", due: "Deadline la plus proche", duration: "Durée" };
+type Sort = keyof typeof sorts;
+const perPage = 6;
+
+function salary(offer: Opportunity) {
+  const salary = offer.salary;
+  // Avoid comparing incompatible currencies or hourly rates.
+  if (!salary || salary.currency !== "EUR" || salary.period === "hour") return -1;
+  return salary.min / (salary.period === "year" ? 12 : 1);
+}
+
+export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
+  const workspace = useWorkspace();
+  const params = useSearchParams();
+  const linkedApp = params.get("dossier") || "";
+  const requested = params.get("onglet");
+  const locationKey = params.toString();
+  const [tabChoice, setTabChoice] = useState<{ tab: Tab; location: string } | null>(null);
+  const tab = tabChoice?.location === locationKey ? tabChoice.tab : null;
+  const setTab = (tab: Tab) => setTabChoice({ tab, location: locationKey });
+  const active = tab ?? (requested === "documents" ? "documents" : linkedApp ? "dossiers" : initial);
+  const [appId, setAppId] = useState<string | null>(null);
+  const selectedId = appId ?? linkedApp;
+  const selected = Object.hasOwn(workspace.applications, selectedId) ? workspace.applications[selectedId] : undefined;
+  const [kind, setKind] = useState<DocumentKind>("cv");
+  const [docId, setDocId] = useState("");
+  const [profileText, setProfileText] = useState<string>();
+  const [criteria, setCriteria] = useState<CareerCriteria>({});
+  const [searched, setSearched] = useState<CareerCriteria>();
+  const [result, setResult] = useState<CareerResults>();
+  const [filters, setFilters] = useState<CareerCriteria>({});
+  const [deadlineOnly, setDeadlineOnly] = useState(false);
+  const [sort, setSort] = useState<Sort>("relevance");
+  const [limit, setLimit] = useState(perPage);
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [focused, setFocused] = useState<Opportunity>();
+  const [question, setQuestion] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [pending, setPending] = useState<{ label: string; run: () => boolean }>();
+  const [turns, setTurns] = useState<{ question: string; text: string }[]>([]);
+
+  useEffect(() => {
+    const listener = () => setError("Le navigateur n’a pas pu enregistrer cette modification.");
+    window.addEventListener(workspaceErrorEvent, listener);
+    return () => window.removeEventListener(workspaceErrorEvent, listener);
+  }, []);
+  useEffect(() => {
+    if (linkedApp && selected && !tab && window.location.hash) {
+      const hash = window.location.hash.slice(1);
+      try {
+        const target = decodeURIComponent(hash);
+        requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: "start" }));
+      } catch { /* Leave malformed external anchors inactive. */ }
+    }
+  }, [linkedApp, selected, tab]);
+
+  const list = (result?.offers ?? []).flatMap((offer) => {
+    if (deadlineOnly && !offer.deadline?.date) return [];
+    if (matchOpportunity(offer, filters, {}, true).excluded) return [];
+    return [{ offer, match: matchOpportunity(offer, { ...searched, ...filters }, workspace.profile) }];
+  }).sort((a, b) => {
+    if (sort === "date") return (b.offer.published ?? "").localeCompare(a.offer.published ?? "");
+    if (sort === "duration") return (b.offer.duration ?? -1) - (a.offer.duration ?? -1);
+    if (sort === "salary") return salary(b.offer) - salary(a.offer);
+    if (sort === "due") return (a.offer.deadline?.date ?? "~").localeCompare(b.offer.deadline?.date ?? "~");
+    return b.match.score - a.match.score;
+  });
+  const visible = list.slice(0, limit);
+
+  async function run(operation: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true; setBusy(true); setError(""); setMessage("");
+    try { await operation(); }
+    catch (error) { setError(error instanceof Error ? error.message : "La demande a échoué."); }
+    finally { running.current = false; setBusy(false); }
+  }
+
+  async function search(next: CareerCriteria) {
+    const validated = readCareerCriteria(next);
+    if (!validated) throw new Error("Vérifie les critères saisis.");
+    const data = await careerApi<CareerResults>({ action: "search", criteria: validated });
+    setResult(data); setSearched(validated); setFilters({}); setDeadlineOnly(false); setLimit(perPage); setTab("explorer");
+  }
+
+  function openDocs(id: string) { setDocId(id); setTab("documents"); }
+  function prepare(next: DocumentKind) { setKind(next); setDocId(""); setTab("documents"); }
+
+  async function ask(event: FormEvent) {
+    event.preventDefault();
+    const command = question.trim();
+    if (!consent || !command) return;
+    await run(async () => {
+      const current = readCareerCriteria(criteria);
+      if (!current) throw new Error("Vérifie les critères du formulaire.");
+      const intent = await careerApi<CareerIntent>({ action: "interpret", question: command, criteria: current });
+      const position = intent.position;
+      const pointed = position ? visible[position - 1]?.offer :
+        (active === "dossiers" || active === "documents" ? selected?.offer : focused) ??
+        selected?.offer ?? (visible.length === 1 ? visible[0].offer : undefined);
+      const localApp = pointed ? workspace.applications[pointed.id] : position ? undefined : selected;
+      let reply = "";
+      switch (intent.action) {
+        case "search": {
+          const next = { ...current, ...intent.criteria };
+          setCriteria(next);
+          await search(next);
+          reply = "Les résultats de la recherche sont dans Explorer les offres.";
+          break;
+        }
+        case "filter":
+          setFilters({ ...filters, ...intent.criteria }); setLimit(perPage); setTab("explorer");
+          reply = result ? "J’ai appliqué les filtres aux résultats chargés." : "Filtres préparés. Lance une recherche pour charger des offres.";
+          break;
+        case "explain":
+          reply = pointed ? explanation(matchOpportunity(pointed, { ...searched, ...filters }, workspace.profile)) : "Sélectionne une offre ou indique son numéro.";
+          break;
+        case "save":
+          if (pointed) setPending({ label: "Enregistrer « " + pointed.title + " » et ouvrir son dossier", run: () => {
+            if (!saveOpportunity(pointed)) return false;
+            setAppId(pointed.id); setTab("dossiers"); return true;
+          } });
+          reply = pointed ? "Confirme l’enregistrement de cette offre." : "Sélectionne l’offre à sauvegarder.";
+          break;
+        case "requirements":
+          if (localApp) {
+            setAppId(localApp.id); setTab("dossiers");
+            const missing = Object.values(workspace.tasks).filter((task) => task.applicationId === localApp.id && !task.done);
+            reply = missing.length ? missing.map(({ title, origin }) => title + (origin === "source" ? " (exigé par l’annonce)" : "")).join("\n") : "La checklist est terminée.";
+          } else reply = pointed?.requirements.map(({ title }) => title).join("\n") || "Sélectionne une offre ou un dossier.";
+          break;
+        case "addTask": {
+          const title = intent.title;
+          if (localApp && title) {
+            const evidenced = extractDeadline(command.replace(/\b(?:avant le|au plus tard le)\b/gi, "date limite :"), localApp.offer.url)?.date;
+            const date = (intent.date && command.includes(intent.date)) ? intent.date : evidenced;
+            setPending({ label: "Ajouter « " + title + " »" + (date ? " pour le " + date : ""), run: () => saveTask(localApp.id,
+              { title, description: "", priority: "Normale", due: date ? { date, origin: "manual" } : undefined }, false) });
+            reply = date ? "Confirme cette tâche et sa date." : "Confirme la tâche. Tu peux préciser la date dans la checklist.";
+          } else reply = "Ouvre un dossier et précise le titre de la tâche.";
+          break;
+        }
+        case "starTask":
+        case "completeTask": {
+          const requested = intent.task ?? "";
+          const choices = requested ? Object.values(workspace.tasks).filter((task) => (!localApp || task.applicationId === localApp.id) &&
+            (includesTerm(task.title, requested) || normalizeText(task.title) === normalizeText(requested))) : [];
+          const target = choices.length === 1 ? choices[0] : undefined;
+          if (target) {
+            setPending({ label: (intent.action === "starTask" ? "Mettre en favori « " : "Cocher « ") + target.title + " »",
+              run: () => intent.action === "starTask" ? setFavorite("task", target.id, true) : patchTask(target.id, { done: true }) });
+            reply = "Confirme la modification de cette tâche.";
+          } else reply = "Précise le titre exact dans le dossier concerné.";
+          break;
+        }
+        case "cv":
+        case "letter":
+          if (localApp) { setAppId(localApp.id); prepare(intent.action); reply = "L’éditeur est ouvert. Vérifie le profil avant de préparer le document."; }
+          else reply = "Enregistre d’abord l’offre concernée.";
+          break;
+        case "revise": {
+          const docs = Object.values(workspace.documents).filter((doc) => doc.kind === "letter" && (!localApp || doc.applicationId === localApp.id));
+          const editor = workspace.documents[docId]?.kind === "letter" ? workspace.documents[docId] : docs.length === 1 ? docs[0] : undefined;
+          const application = editor && workspace.applications[editor.applicationId];
+          if (editor && application) {
+            setPending({ label: "Créer une proposition plus concise pour « " + editor.draft.title + " »", run: () => {
+              const id = "document:" + crypto.randomUUID(), now = new Date().toISOString();
+              const draft = composeDocument("letter", workspace.profile, application.offer, { ...editor.draft, tone: "direct" }, {
+                facts: confirmedFacts(workspace.profile).slice(0, 2).map((_, index) => index), missions: application.offer.missions.slice(0, 1).map((_, index) => index),
+              });
+              if (!saveDocument({ ...editor, id, draft, created: now, updated: now, versions: [] })) return false;
+              openDocs(id); return true;
+            } });
+            reply = "Confirme la création d’une nouvelle proposition.";
+          } else reply = "Ouvre la lettre à réviser dans Mes documents.";
+          break;
+        }
+        case "deadlines": {
+          const rows = [...Object.values(workspace.tasks).filter((task) => !task.done && task.due?.date).map((task) => ({ title: task.title, due: task.due })),
+            ...Object.values(workspace.applications).filter((app) => app.interview?.date).map((app) => ({ title: "Entretien · " + app.offer.employer, due: app.interview }))];
+          const thisWeek = rows.filter((row) => { const group = dueGroup(row.due); return group >= 1 && group <= 3; })
+            .sort((a, b) => (a.due?.date ?? "").localeCompare(b.due?.date ?? ""));
+          reply = thisWeek.map((row) => row.title + " · " + describeDeadline(row.due)).join("\n") || "Aucune échéance enregistrée cette semaine.";
+          break;
+        }
+        case "applications":
+          setTab("dossiers");
+          reply = Object.values(workspace.applications).map((app) => app.offer.title + " · " + app.status).join("\n") || "Aucun dossier enregistré.";
+          break;
+        case "profile":
+          setProfileText(command); setTab("documents"); reply = "Relis ton texte dans Mon profil, puis confirme la demande d’analyse.";
+          break;
+        default: reply = "Indique l’offre, la tâche ou les critères sur lesquels tu veux travailler.";
+      }
+      setTurns((old) => [...old.slice(-8), { question: command, text: reply }]);
+      setQuestion(""); setConsent(false);
+    });
+  }
+
+  return <div className={styles.root}>
+    <nav className={styles.tabs} aria-label="Emploi et stages">{(Object.entries(tabs) as [Tab, string][]).map(([id, label]) =>
+      <button key={id} type="button" aria-pressed={active === id} onClick={() => { setTab(id); setProfileText(undefined); }}>{label}</button>)}</nav>
+    {error && <p role="alert" className={styles.alert}>{error}</p>}
+    {message && <p role="status">{message}</p>}
+    {active === "explorer" && <div className={styles.stack}>
+      <section className={styles.panel} aria-labelledby="career-search-title">
+        <div className={styles.header}><Search size={25} aria-hidden="true" /><h2 id="career-search-title">Explorer les offres</h2></div>
+        <SearchFields criteria={criteria} set={setCriteria} search={(value) => void run(() => search(value))} busy={busy} />
+      </section>
+      {result && <section className={styles.panel} aria-labelledby="career-results-title" id="career-results">
+        <div className={styles.header}><h2 id="career-results-title">Offres vérifiées</h2><span className={styles.counter} role="status">{list.length} offre{list.length === 1 ? "" : "s"}</span></div>
+        {result.notice && <p>{result.notice}</p>}
+        <FilterFields criteria={filters} set={(next) => { setFilters(next); setLimit(perPage); }} deadline={deadlineOnly} setDeadline={setDeadlineOnly} />
+        <div className={styles.row}><label>Trier par<select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
+          {Object.entries(sorts).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <button type="button" onClick={() => { setFilters({}); setDeadlineOnly(false); setLimit(perPage); }}>Effacer les filtres</button>
+          <button type="button" disabled={busy} onClick={() => void run(() => search(criteria))}>Relancer la recherche Web</button></div>
+        {visible.length ? <div className={styles.gallery} aria-label="Galerie des offres">{visible.map(({ offer, match }, index) =>
+          <OpportunityCard key={offer.id} offer={offer} match={match} index={index + 1} select={() => setFocused(offer)}
+            favorite={!!workspace.favorites[favoriteKey("career", offer.id)]} toggle={() => {
+              setFocused(offer);
+              const done = workspace.favorites[favoriteKey("career", offer.id)] ? setFavorite("career", offer.id, false) : saveOpportunity(offer);
+              if (done) setMessage("Favoris mis à jour.");
+            }} />)}</div> : <div className={styles.empty}><CapyMascot role="professionnel" size="sm" /><div><h3>Aucune offre vérifiée</h3>
+              <p>Élargis un critère ou consulte les pistes disponibles.</p></div></div>}
+        {limit < list.length && <button type="button" onClick={() => setLimit(limit + perPage)}>Voir plus d’offres</button>}
+        {result.leads.length > 0 && <section className={styles.leads}><h3>Pistes à consulter</h3><div className={styles.grid}>{result.leads.map((lead) =>
+          <article className={styles.tile} key={lead.url}><span className={styles.tag}>{lead.source}</span><h4>{lead.title}</h4>
+            <a href={lead.url} target="_blank" rel="noopener noreferrer" className={styles.action}>Explorer <ArrowUpRight size={16} /></a></article>)}</div></section>}
+      </section>}
+    </div>}
+    {active === "dossiers" && <Applications selected={selected} select={(id) => { setAppId(id); setFocused(undefined); }} generate={prepare} openDocument={openDocs} />}
+    {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={workspace.documents[docId]}
+      kind={kind} selectApplication={(id) => { setAppId(id); setDocId(""); }} open={openDocs} profileText={profileText} />}
+    {active === "veille" && <section className={styles.watch}>
+      <div className={styles.waiting}><CapyMascot role="professionnel" size="lg" /><Clock3 size={35} aria-hidden="true" /></div>
+      <div><h2>Veille Cappy</h2><p>Bientôt, Cappy pourra surveiller les nouvelles offres correspondant à tes critères, même lorsque tu n’es pas connecté.</p>
+      <button type="button" disabled>VEILLE AUTOMATIQUE — À VENIR</button></div>
+    </section>}
+    <section className={styles.chat} aria-labelledby="career-chat-title">
+      <div className={styles.header}><CapyMascot role="professionnel" size="xs" /><h2 id="career-chat-title">Parle carrière avec Cappy</h2></div>
+      {focused && <p>Offre sélectionnée · {focused.title}</p>}
+      <div aria-live="polite" className={styles.transcript}>{turns.map((turn, index) => <article key={index}><p><strong>Toi</strong> · {turn.question}</p>
+        <p className={styles.description}><strong>Cappy</strong> · {turn.text}</p></article>)}</div>
+      {pending && <div className={styles.confirm}><p>{pending.label}</p><div className={styles.row}>
+        <button className={styles.primary} type="button" onClick={() => { if (pending.run()) { setPending(undefined); setMessage("Modification enregistrée."); } }}>Confirmer</button>
+        <button type="button" onClick={() => setPending(undefined)}>Annuler</button></div></div>}
+      <form className={styles.stack} onSubmit={ask}>
+        <label>Ton message à Cappy<textarea maxLength={1200} value={question} onChange={(event) => setQuestion(event.target.value)}
+          placeholder="Trouve-moi des stages en analyse de données à Paris." /></label>
+        <label className={styles.check}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+          J’autorise l’envoi de ce message à Groq pour interpréter ma demande.</label>
+        <button className={styles.primary} type="submit" disabled={!consent || !question.trim() || busy}><FileText size={16} aria-hidden="true" /> Envoyer à Cappy</button>
+      </form>
+    </section>
+  </div>;
+}

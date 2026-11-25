@@ -5,15 +5,15 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { choices, fields, localFields, matchListing, optionalFields, readCriteria, refineListings,
   type Coordinates, type Criteria, type Field, type Intent, type Listing, type SearchResults } from "../../lib/housing/contract";
 import { fold } from "../../lib/housing/suggestions";
+import { getHousingFavorites, getWorkspace, homeAnchor, housingKey, housingStatuses as statuses, replaceHousingFavorites,
+  subscribeWorkspace, type HousingFavorite as Favorite, type Workspace } from "../../lib/personal/workspace";
 import { CapyMascot } from "../capy-mascot";
 import { Choices, HousingField, SearchButton } from "./housing-fields";
 import { ListingCard, listingFacts } from "./listing-card";
 import styles from "./housing.module.css";
 
-const storageKey = "capycap:housing:v1";
+const storageKey = housingKey;
 const changeEvent = "capycap:housing-change";
-const statuses = ["À contacter", "Contacté", "Visite prévue", "Écarté"] as const;
-type Favorite = { listing: Listing; status: typeof statuses[number]; rating: number };
 type Stored = { criteria: Criteria; favorites: Favorite[] };
 const empty: Stored = { criteria: {}, favorites: [] };
 const emptyResults: SearchResults = { listings: [], leads: [] };
@@ -39,51 +39,43 @@ function mergeCriteria(current: Criteria, patch: Criteria): Criteria {
     changed("district") ? ["neighborhood"] : [];
   return { ...current, ...Object.fromEntries(clear.map((field) => [field, ""])), ...patch };
 }
-let lastSnapshot: string | null = null;
+let lastSnapshot: string | null | undefined;
+let lastWorkspace: Workspace | undefined;
 let lastStored = empty;
 
 function sameListing(a: Listing, b: Listing) {
   return a.id && b.id ? a.id === b.id : a.url === b.url;
 }
 
-function safeListing(value: unknown): value is Listing {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Listing;
-  try {
-    const url = new URL(item.url);
-    return url.protocol === "https:" && !url.username && !url.password &&
-      [item.title, item.location, item.source, item.retrieved].every((field) => typeof field === "string") &&
-      Number.isFinite(Date.parse(item.retrieved)) &&
-      [item.price, item.surface].every((field) => field === undefined || Number.isFinite(field)) &&
-      [item.charges, item.type, item.furnished].every((field) => field === undefined || typeof field === "string");
-  } catch { return false; }
-}
-
 function getStored(): Stored {
   try {
     const raw = localStorage.getItem(storageKey);
-    if (raw === lastSnapshot) return lastStored;
+    const workspace = getWorkspace();
+    if (raw === lastSnapshot && workspace === lastWorkspace) return lastStored;
     const parsed = raw ? JSON.parse(raw) : empty;
-    const favorites = Array.isArray(parsed?.favorites) ? parsed.favorites.filter((item: Favorite) =>
-      item && safeListing(item.listing) && statuses.includes(item.status) && Number.isInteger(item.rating) && item.rating >= 0 && item.rating <= 5) : [];
-    lastStored = { criteria: readCriteria(parsed?.criteria) ?? {}, favorites };
+    lastStored = { criteria: readCriteria(parsed?.criteria) ?? {}, favorites: getHousingFavorites(workspace) };
     lastSnapshot = raw;
+    lastWorkspace = workspace;
     return lastStored;
   } catch { return empty; }
 }
 
 function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
+  const unsubscribe = subscribeWorkspace(callback);
   window.addEventListener(changeEvent, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(changeEvent, callback);
-  };
+  return () => { unsubscribe(); window.removeEventListener(changeEvent, callback); };
 }
 
 function writeStored(stored: Stored) {
-  localStorage.setItem(storageKey, JSON.stringify(stored));
-  window.dispatchEvent(new Event(changeEvent));
+  const current = getStored();
+  if (stored.favorites !== current.favorites && !replaceHousingFavorites(stored.favorites)) {
+    throw new Error("Sauvegarde indisponible");
+  }
+  if (stored.criteria !== current.criteria) {
+    const legacy = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    localStorage.setItem(storageKey, JSON.stringify({ ...legacy, criteria: stored.criteria }));
+    window.dispatchEvent(new Event(changeEvent));
+  }
 }
 
 async function api<T>(body: object): Promise<T> {
@@ -531,7 +523,7 @@ export function HousingSearch() {
     </section>}
     <section className="module-card" aria-labelledby="housing-favorites-title">
       <h2 id="housing-favorites-title">Mes logements favoris</h2>
-      <p>Favoris et préférences sont enregistrés sur ce navigateur.</p>
+      <p>Favoris et préférences sont enregistrés sur ce navigateur. Retrouve tes logements aussi sur l’accueil.</p>
       {Object.keys(stored.criteria).length > 0 && <details><summary>Mes préférences enregistrées</summary>
         <div className={styles.stack}>
           <dl>{Object.entries(stored.criteria).filter(([field]) => field !== "preferred").map(([field, value]) =>
@@ -549,7 +541,7 @@ export function HousingSearch() {
       </details>}
       {stored.favorites.length === 0 && <p>Tu n’as encore aucun logement favori.</p>}
       <div className={styles.cards}>{stored.favorites.map(({ listing, status, rating }) =>
-        <article className={styles.note + " " + styles.stack} key={listing.url}>
+        <article id={homeAnchor(listing)} className={styles.note + " " + styles.stack} key={listing.url}>
           <h3>{listing.title}</h3>
           <a href={listing.url} target="_blank" rel="noopener noreferrer">Voir l’annonce · {listing.source}</a>
           <Choices label="Suivi" value={status} noClear options={statuses.map((value) => ({ label: value, value }))}

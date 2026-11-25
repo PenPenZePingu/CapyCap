@@ -1,0 +1,88 @@
+"use client";
+
+import { CalendarDays, BriefcaseBusiness, Heart, House, ListChecks } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { describeDeadline, dueGroup, dueGroups, type Deadline } from "../../lib/career/dates";
+import { useWorkspace } from "../../lib/personal/use-workspace";
+import { dossierHref, favoriteKey, homeAnchor, setFavorite, workspaceErrorEvent } from "../../lib/personal/workspace";
+import { AnimatedLink } from "../animated-link";
+import { CapyMascot } from "../capy-mascot";
+import { TaskRow } from "./applications";
+import styles from "./career.module.css";
+
+function Section({ title, icon, items, empty }: { title: string; icon: ReactNode; items: ReactNode[]; empty: string }) {
+  return <section className={styles.reminderPanel}>
+    <h3 className={styles.row}>{icon}{title}</h3>
+    {items.length ? <div className={styles.stack}>{items.slice(0, 3)}{items.length > 3 &&
+      <details><summary>Tout voir ({items.length})</summary><div className={styles.stack}>{items.slice(3)}</div></details>}</div> : <p>{empty}</p>}
+  </section>;
+}
+
+export function PersonalReminders() {
+  const state = useWorkspace();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const listener = () => setError(true);
+    window.addEventListener(workspaceErrorEvent, listener);
+    return () => window.removeEventListener(workspaceErrorEvent, listener);
+  }, []);
+  const favorites = Object.values(state.favorites);
+  const apps = favorites.flatMap(({ kind, id }) => kind === "career" && state.applications[id] ? [state.applications[id]] : [])
+    .sort((a, b) => dueGroup(a.due) - dueGroup(b.due) || (a.due?.date ?? "~").localeCompare(b.due?.date ?? "~"));
+  const tasks = favorites.flatMap(({ kind, id }) => kind === "task" && state.tasks[id] ? [state.tasks[id]] : [])
+    .sort((a, b) => dueGroup(a.due) - dueGroup(b.due) || (a.due?.date ?? "~").localeCompare(b.due?.date ?? "~") ||
+      Number(b.priority === "Haute") - Number(a.priority === "Haute"));
+  const activeTasks = tasks.filter(({ done }) => !done);
+  const doneTasks = tasks.filter(({ done }) => done);
+  const applying = apps.filter(({ status }) => ["Offre enregistrée", "Candidature en préparation", "Prête à envoyer"].includes(status));
+  const appDue = applying.filter((app) => app.due?.date && !activeTasks.some((task) =>
+    task.applicationId === app.id && task.role === "send" && task.due?.date === app.due?.date && task.due?.time === app.due?.time));
+  const deadlines: { id: string; label: string; link: string; due: Deadline }[] = [
+    ...appDue.map((app) => ({ id: app.id, label: app.offer.title, link: dossierHref(app.id, "#dossier"), due: app.due! })),
+    ...apps.filter((app) => app.interview?.date).map((app) => ({ id: "interview:" + app.id,
+      label: "Entretien · " + app.offer.employer, link: dossierHref(app.id, "#dossier"), due: app.interview! })),
+    ...Object.values(state.tasks).filter((task) => !task.done && !!task.due?.date && !state.favorites[favoriteKey("task", task.id)] &&
+      applying.some((app) => app.id === task.applicationId) &&
+      (task.role !== "send" || !appDue.some((app) => app.id === task.applicationId && app.due?.date === task.due?.date)))
+      .map((task) => ({ id: task.id, label: task.title, link: dossierHref(task.applicationId, "#" + encodeURIComponent(task.id)), due: task.due! })),
+  ];
+  deadlines.sort((a, b) => dueGroup(a.due) - dueGroup(b.due) || (a.due.date ?? "").localeCompare(b.due.date ?? "") ||
+    (a.due.time ?? "23:59").localeCompare(b.due.time ?? "23:59"));
+  const homes = favorites.flatMap(({ kind, id }) => kind === "housing" && state.homes[id] ?
+    [{ id, ...state.homes[id] }] : []);
+  return <section id="rappels" className={styles.reminders} aria-labelledby="cappy-reminder-title">
+    <header className={styles.reminderHeader}>
+      <CapyMascot role="administratif" size="sm" />
+      <div><h2 id="cappy-reminder-title">Cappy te rappelle !</h2><p>Retrouve tes favoris, tes tâches et les prochaines échéances.</p></div>
+    </header>
+    {error && <p role="alert" className={styles.alert}>Le navigateur n’a pas pu enregistrer cette modification.</p>}
+    <div className={styles.reminderGrid}>
+      <Section title="Mes tâches prioritaires" icon={<ListChecks size={23} aria-hidden="true" />} empty="Les tâches mises en favori apparaîtront ici."
+        items={activeTasks.map((task) => <div className={styles.stack} key={task.id}><TaskRow task={task} compact favorite />
+          <AnimatedLink href={dossierHref(task.applicationId, "#" + encodeURIComponent(task.id))}>Ouvrir la candidature</AnimatedLink></div>)} />
+      <Section title="Mes échéances" icon={<CalendarDays size={23} aria-hidden="true" />} empty="Aucune autre échéance enregistrée."
+        items={deadlines.map((item) => <article className={styles.smallTile} key={item.id}>
+          <span className={styles.tag} data-urgent={dueGroup(item.due) <= 2}>{dueGroups[dueGroup(item.due)]}</span>
+          <AnimatedLink href={item.link}>{item.label}</AnimatedLink><p>{describeDeadline(item.due)}</p></article>)} />
+      <Section title="Mes opportunités" icon={<BriefcaseBusiness size={23} aria-hidden="true" />} empty="Enregistre une offre dans Emploi et stages."
+        items={apps.map((app) => <article className={styles.smallTile} key={app.id}>
+          <AnimatedLink href={dossierHref(app.id, "#dossier")}><strong>{app.offer.title}</strong></AnimatedLink>
+          <p>{app.offer.employer} · {app.status}</p>
+          <div className={styles.row}><a href={app.offer.url} target="_blank" rel="noopener noreferrer">Annonce</a>
+            <AnimatedLink href={dossierHref(app.id, "&onglet=documents#career-documents")}>Documents</AnimatedLink>
+            <button type="button" aria-label="Retirer cette offre des favoris" onClick={() => setFavorite("career", app.id, false)}><Heart size={16} /></button></div>
+        </article>)} />
+      <Section title="Mes logements" icon={<House size={23} aria-hidden="true" />} empty="Enregistre une annonce dans Logement."
+        items={homes.map(({ id, listing }) => <article className={styles.smallTile} key={id}>
+          <AnimatedLink href={"/rubriques/logement#" + encodeURIComponent(homeAnchor(listing))}><strong>{listing.title}</strong></AnimatedLink>
+          <p>{[listing.location, listing.price === undefined ? undefined : listing.price + " € / mois",
+            listing.surface === undefined ? undefined : listing.surface + " m²"].filter(Boolean).join(" · ")}</p>
+          <div className={styles.row}><a href={listing.url} target="_blank" rel="noopener noreferrer">Annonce</a>
+            <button type="button" aria-label="Retirer ce logement des favoris" onClick={() => setFavorite("housing", id, false)}><Heart size={16} /></button></div>
+        </article>)} />
+    </div>
+    {doneTasks.length > 0 && <details className={styles.reminderPanel}><summary>Terminées ({doneTasks.length})</summary>
+      <div className={styles.stack}>{doneTasks.map((task) => <TaskRow key={task.id} task={task} compact favorite />)}</div>
+    </details>}
+  </section>;
+}

@@ -3,6 +3,7 @@ import { FolderOpen, MessagesSquare, Ticket } from "lucide-react";
 import { AssistantSearch } from "../components/assistant-search";
 import { CapyHero } from "../components/capy-hero";
 import { CapyMascot } from "../components/capy-mascot";
+import { PersonalReminders } from "../components/career/reminders";
 import { DashboardProjects } from "../components/dashboard-projects";
 import { MarqueeBanner } from "../components/marquee-banner";
 import { StickerCard } from "../components/sticker-card";
@@ -28,6 +29,7 @@ export default function DashboardPage() {
           icon={<MessagesSquare size={60} strokeWidth={1.9} />} />
       </nav>
 
+      <PersonalReminders />
       <DashboardProjects />
       <AssistantSearch />
 

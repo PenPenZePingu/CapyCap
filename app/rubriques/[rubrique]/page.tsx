@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Clock3, FlaskConical } from "lucide-react";
 import { AnimatedLink } from "../../../components/animated-link";
 import { CapyHero } from "../../../components/capy-hero";
+import { CareerWorkspace } from "../../../components/career/career-workspace";
 import { HousingSearch } from "../../../components/housing/housing-search";
 import { sectionArtwork } from "../../../lib/capy-sections";
 import { sections } from "../../../lib/sections";
@@ -50,10 +52,12 @@ export default async function SectionPage({ params }: SectionPageProps) {
         kicker={career ? "Opportunités & carrière" : section.title}
         description={career ? "Stages, alternances et CV : développe ton avenir avec Capy." : section.detail}
         role={role} ornament={<Icon size={37} strokeWidth={2.2} />}>
-        {rubrique !== "logement" && <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>}
+        {rubrique !== "logement" && !career && <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>}
       </CapyHero>
 
-      {rubrique === "logement" ? <HousingSearch /> : <div className="module-grid">
+      {rubrique === "logement" ? <HousingSearch /> : career ?
+        <Suspense fallback={<p>Chargement de l’espace carrière…</p>}><CareerWorkspace initial={rubrique === "candidatures" ? "documents" : "explorer"} /></Suspense> :
+        <div className="module-grid">
         <section className="module-card" aria-labelledby="module-status-title">
           <span className="panel-icon" data-accent={career ? "orange" : accent}><Icon size={22} aria-hidden="true" /></span>
           <h2 id="module-status-title">Fonctionnalité à venir</h2>
