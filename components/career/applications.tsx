@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, FileText, Heart, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { careerStatuses } from "../../lib/career/contract";
+import { careerStatuses, ongoingCareerStatuses } from "../../lib/career/contract";
 import { describeDeadline, dueGroup, dueGroups, isoDate, type Deadline } from "../../lib/career/dates";
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { deleteTask, favoriteKey, patchTask, saveTask, setFavorite, updateApplication,
@@ -90,23 +90,25 @@ export function TaskRow({ task, favorite, compact = false }: { task: Task; favor
   </article>;
 }
 
-export function Applications({ selected, select, generate, openDocument }: {
+export type ApplicationView = "all" | "favorites" | "ongoing";
+
+export function Applications({ selected, select, generate, openDocument, view, setView }: {
   selected?: Application; select: (id: string) => void; generate: (kind: DocumentKind) => void; openDocument: (id: string) => void;
+  view: ApplicationView; setView: (view: ApplicationView) => void;
 }) {
   const state = useWorkspace();
   const [adding, setAdding] = useState(false);
-  const [view, setView] = useState("all");
   const apps = Object.values(state.applications).sort((a, b) => b.created.localeCompare(a.created))
-    .filter((app) => view === "all" || !!state.favorites[favoriteKey("career", app.id)]);
+    .filter((app) => view === "all" || (view === "ongoing" ? ongoingCareerStatuses.has(app.status) : !!state.favorites[favoriteKey("career", app.id)]));
   const tasks = selected ? Object.values(state.tasks).filter((task) => task.applicationId === selected.id) : [];
   const documents = selected ? Object.values(state.documents).filter((doc) => doc.applicationId === selected.id) : [];
   const count = tasks.filter(({ done }) => done).length;
   return <div className={styles.stack}>
     <section className={styles.panel} aria-labelledby="career-applications-title">
       <h2 id="career-applications-title">Mes favoris et candidatures</h2>
-      <label>Afficher<select value={view} onChange={(event) => setView(event.target.value)}><option value="all">Tous les dossiers</option>
-        <option value="favorites">Offres favorites</option></select></label>
-      {!apps.length ? <p>Enregistre une offre pour ouvrir son dossier.</p> : <div className={styles.grid}>{apps.map((app) => {
+      <label>Afficher<select value={view} onChange={(event) => setView(event.target.value as ApplicationView)}><option value="all">Tous les dossiers</option>
+        <option value="favorites">Offres favorites</option><option value="ongoing">Candidatures en cours</option></select></label>
+      {!apps.length ? <p>{view === "all" ? "Enregistre une offre pour ouvrir son dossier." : "Aucun dossier dans cette vue."}</p> : <div className={styles.grid}>{apps.map((app) => {
         const favorite = !!state.favorites[favoriteKey("career", app.id)];
         return <article className={styles.tile} key={app.id}>
           <h3>{app.offer.title}</h3><p>{app.offer.employer} · {app.status}</p><span className={styles.tag}>{describeDeadline(app.due)}</span>

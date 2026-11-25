@@ -8,7 +8,7 @@ const actions = ["search", "filter", "save", "explain", "requirements", "addTask
   "cv", "letter", "revise", "deadlines", "applications", "profile", "help"] as const;
 export type CareerIntent = {
   action: typeof actions[number]; criteria?: CareerCriteria; position?: number;
-  title?: string; date?: string; task?: string;
+  title?: string; date?: string; task?: string; inProgress?: boolean;
 };
 
 async function groq(system: string, context: unknown, signal: AbortSignal) {
@@ -42,14 +42,14 @@ async function groq(system: string, context: unknown, signal: AbortSignal) {
 
 export async function interpretCareer(question: string, criteria: CareerCriteria, signal: AbortSignal): Promise<CareerIntent> {
   const output = await groq([
-    "Tu analyses des commandes de l’espace Emploi et stages. Renvoie du JSON {action, criteria?, position?, title?, date?, task?}.",
+    "Tu analyses des commandes de l’espace Emploi et stages. Renvoie du JSON {action, criteria?, position?, title?, date?, task?, inProgress?}.",
     "Actions: " + actions.join(", ") + ". search déclenche une nouvelle recherche, filter ne change que les filtres locaux.",
     "Pour search et filter, criteria contient uniquement les changements explicitement demandés, avec clés " + JSON.stringify(careerFields) +
       " et types (tableau), keywords (tableau de {text,required}), strict (tableau de clés), international et mobility (booléens). " +
       "Les autres valeurs sont des chaînes. Types et choix canoniques: " + JSON.stringify(careerOptions),
     "Ex: stages en analyse de données à Paris → search, criteria:{types:['Stage'],city:'Paris',keywords:[{text:'analyse de données',required:true}]}.",
     "position est le numéro de l’offre visible uniquement s’il est explicite. addTask renvoie title et date au format YYYY-MM-DD seulement si une année et un jour sont explicites. starTask et completeTask renvoient task, un fragment exact du nom demandé.",
-    "profile ouvre l’éditeur du profil. revise ouvre la révision du document sélectionné. N’annonce aucune exécution et ne fabrique aucune date.",
+    "Pour applications, indique inProgress:true si seules les candidatures en cours sont demandées. profile ouvre l’éditeur du profil. revise prépare une version plus concise de la lettre sélectionnée. N’annonce aucune exécution et ne fabrique aucune date.",
   ].join("\n"), { question, criteria }, signal);
   if (!isRecord(output) || !(actions as readonly unknown[]).includes(output.action)) throw new CareerError("Commande carrière non reconnue.");
   const patch = output.criteria === undefined ? undefined : readCareerCriteria(output.criteria);
@@ -60,6 +60,7 @@ export async function interpretCareer(question: string, criteria: CareerCriteria
     title: typeof output.title === "string" ? output.title.trim().slice(0, 160) : undefined,
     task: typeof output.task === "string" ? output.task.trim().slice(0, 160) : undefined,
     date: typeof output.date === "string" && isoDate(output.date) ? output.date : undefined,
+    inProgress: output.inProgress === true,
   };
 }
 

@@ -41,6 +41,7 @@ export type CareerResults = { offers: Opportunity[]; leads: CareerLead[]; notice
 
 export const careerStatuses = ["Offre enregistrée", "Candidature en préparation", "Prête à envoyer", "Envoyée",
   "Entretien", "En attente de réponse", "Acceptée", "Refusée", "Abandonnée"] as const;
+export const ongoingCareerStatuses = new Set<string>(careerStatuses.slice(1, 6));
 
 export function httpsUrl(input: unknown) {
   if (typeof input !== "string" || input.length > 2200) return;

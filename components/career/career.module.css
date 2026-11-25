@@ -73,7 +73,7 @@
   transition: transform .3s cubic-bezier(.22,.82,.28,1); }
 .strip { position: absolute; inset: .6rem .28rem .6rem auto; width: calc(var(--travel) - .1rem); display: grid; gap: .55rem;
   align-content: center; visibility: hidden; font-size: .76rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-.strip > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.strip > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .root .strip :is(button,a) { border: var(--capy-outline); border-radius: .55rem; background: var(--capy-cream); padding: .3rem; }
 @media (hover: hover) and (pointer: fine) {
   .deck:hover .front, .deck:has(.back :focus-visible) .front { transform: translateX(calc(-1 * var(--travel))); }

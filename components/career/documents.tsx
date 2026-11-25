@@ -106,7 +106,10 @@ export function Documents({ selected, editor, kind, open, selectApplication, pro
 
   function saveDraft(draft: Draft) {
     if (!editor) { setLayout(draft); return; }
-    if (saveDocument({ ...editor, draft, updated: new Date().toISOString() })) setLayout(null);
+    if (updateWorkspace((old) => {
+      const latest = old.documents[editor.id];
+      return latest ? { ...old, documents: { ...old.documents, [editor.id]: { ...latest, draft, updated: new Date().toISOString() } } } : old;
+    })) setLayout(null);
   }
 
   async function run(operation: () => Promise<void>) {
@@ -156,9 +159,19 @@ export function Documents({ selected, editor, kind, open, selectApplication, pro
     const filename = pdfFilename(document, state.applications[document.applicationId]?.offer.employer, state.profile.name);
     await putPdf(id, pdf);
     const version: Version = { id, filename, created: new Date().toISOString(), draft: document.draft };
-    if (!saveDocument({ ...document, versions: [version, ...document.versions], updated: version.created })) {
-      await deletePdf(id);
-      throw new Error("Impossible d’enregistrer la version.");
+    let archive: Version | undefined;
+    const saved = updateWorkspace((old) => {
+      const latest = old.documents[document.id];
+      if (!latest) return old;
+      archive = latest.versions.find((item) => JSON.stringify(item.draft) === JSON.stringify(version.draft)) ?? version;
+      if (archive !== version) return old;
+      return { ...old, documents: { ...old.documents,
+        [document.id]: { ...latest, versions: [version, ...latest.versions], updated: version.created } } };
+    });
+    if (!saved || archive !== version) {
+      await deletePdf(version.id);
+      if (saved && archive) return downloadVersion(archive);
+      throw new Error("Impossible d’enregistrer la version. Vérifie que le document existe encore.");
     }
     downloadBlob(pdf, filename);
     setMessage("PDF archivé dans le navigateur.");

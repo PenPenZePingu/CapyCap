@@ -53,7 +53,9 @@ export function OpportunityCard({ offer, match, index, favorite, toggle, select 
   return <article className={styles.offer} aria-labelledby={id + "-title"}>
     <div className={styles.deck}>
       <div className={styles.back} data-career-layer="info"><div className={styles.strip}>
-        <span>{offer.missions[0] ?? offer.skills[0] ?? describeDeadline(offer.deadline)}</span>
+        {offer.missions[0] && <span title={offer.missions[0]}>{offer.missions[0]}</span>}
+        {offer.skills[0] && <span title={offer.skills[0]}>{offer.skills[0]}</span>}
+        <span title={describeDeadline(offer.deadline)}>{describeDeadline(offer.deadline)}</span>
         <a href={offer.url} target="_blank" rel="noopener noreferrer">Voir l’offre <ArrowUpRight size={13} /></a>
         <button type="button" onClick={open}>Pourquoi cette offre ?</button>
       </div></div>

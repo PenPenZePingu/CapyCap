@@ -41,3 +41,24 @@ export function composeDocument(kind: DocumentKind, profile: CareerProfile, offe
   }
   return { ...layout, title, sections };
 }
+
+export function shortenLetter(draft: Draft) {
+  const sentences = new Intl.Segmenter(draft.language, { granularity: "sentence" });
+  const standardClosings = new Map([
+    ["Thank you for considering my application.\nKind regards,", "Thank you for your time."],
+    ["Je vous remercie pour l’attention portée à ma candidature.\nCordialement,", "Merci pour votre temps.\nCordialement,"],
+  ]);
+  const sections = draft.sections.map((section) => ({ ...section, body: section.body.split(/\n{2,}/).map((paragraph) => {
+    const closing = standardClosings.get(paragraph);
+    if (closing) return closing;
+    let bullets = 0;
+    // Keep the author's wording and order. In long lists retain the first two entries.
+    return paragraph.split("\n").filter((line) => !/^\s*[•-]\s/.test(line) || ++bullets <= 2).map((line) => {
+      if (/^\s*[•-]\s/.test(line)) return line;
+      const parts = Array.from(sentences.segment(line));
+      return parts.length <= 2 ? line : parts.slice(0, 2).map(({ segment }) => segment).join("").trimEnd();
+    }).join("\n");
+  }).join("\n\n") }));
+  return sections.some((section, index) => section.body.length < draft.sections[index].body.length) ?
+    { ...draft, tone: "direct" as const, sections } : undefined;
+}

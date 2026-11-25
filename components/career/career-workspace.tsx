@@ -5,15 +5,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { careerApi } from "../../lib/career/client";
 import type { CareerIntent } from "../../lib/career/assistant";
-import { readCareerCriteria, type CareerCriteria, type CareerResults, type Opportunity } from "../../lib/career/contract";
+import { ongoingCareerStatuses, readCareerCriteria, type CareerCriteria, type CareerResults, type Opportunity } from "../../lib/career/contract";
 import { describeDeadline, dueGroup, extractDeadline, normalizeText } from "../../lib/career/dates";
-import { composeDocument, confirmedFacts } from "../../lib/career/document";
+import { shortenLetter } from "../../lib/career/document";
 import { includesTerm, matchOpportunity } from "../../lib/career/matching";
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { favoriteKey, patchTask, saveDocument, saveOpportunity, saveTask, setFavorite,
   workspaceErrorEvent, type DocumentKind } from "../../lib/personal/workspace";
 import { CapyMascot } from "../capy-mascot";
-import { Applications } from "./applications";
+import { Applications, type ApplicationView } from "./applications";
 import { Documents } from "./documents";
 import { explanation, OpportunityCard } from "./opportunity-card";
 import { FilterFields, SearchFields } from "./search-fields";
@@ -44,6 +44,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   const setTab = (tab: Tab) => setTabChoice({ tab, location: locationKey });
   const active = tab ?? (requested === "documents" ? "documents" : linkedApp ? "dossiers" : initial);
   const [appId, setAppId] = useState<string | null>(null);
+  const [applicationView, setApplicationView] = useState<ApplicationView>("all");
   const selectedId = appId ?? linkedApp;
   const selected = Object.hasOwn(workspace.applications, selectedId) ? workspace.applications[selectedId] : undefined;
   const [kind, setKind] = useState<DocumentKind>("cv");
@@ -106,7 +107,8 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
     const validated = readCareerCriteria(next);
     if (!validated) throw new Error("Vérifie les critères saisis.");
     const data = await careerApi<CareerResults>({ action: "search", criteria: validated });
-    setResult(data); setSearched(validated); setFilters({}); setDeadlineOnly(false); setLimit(perPage); setTab("explorer");
+    if (result) setFilters({});
+    setResult(data); setSearched(validated); setDeadlineOnly(false); setLimit(perPage); setTab("explorer");
   }
 
   function openDocs(id: string) { setDocId(id); setTab("documents"); }
@@ -120,6 +122,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
       const current = readCareerCriteria(criteria);
       if (!current) throw new Error("Vérifie les critères du formulaire.");
       const intent = await careerApi<CareerIntent>({ action: "interpret", question: command, criteria: current });
+      setPending(undefined);
       const position = intent.position;
       const pointed = position ? visible[position - 1]?.offer :
         (active === "dossiers" || active === "documents" ? selected?.offer : focused) ??
@@ -186,14 +189,16 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
           break;
         case "revise": {
           const docs = Object.values(workspace.documents).filter((doc) => doc.kind === "letter" && (!localApp || doc.applicationId === localApp.id));
-          const editor = workspace.documents[docId]?.kind === "letter" ? workspace.documents[docId] : docs.length === 1 ? docs[0] : undefined;
-          const application = editor && workspace.applications[editor.applicationId];
-          if (editor && application) {
+          const editor = docs.find((doc) => doc.id === docId) ?? (docs.length === 1 ? docs[0] : undefined);
+          if (editor) {
+            const draft = shortenLetter(editor.draft);
+            if (!draft) {
+              openDocs(editor.id);
+              reply = "La lettre est déjà concise. Tu peux la relire dans l’éditeur.";
+              break;
+            }
             setPending({ label: "Créer une proposition plus concise pour « " + editor.draft.title + " »", run: () => {
               const id = "document:" + crypto.randomUUID(), now = new Date().toISOString();
-              const draft = composeDocument("letter", workspace.profile, application.offer, { ...editor.draft, tone: "direct" }, {
-                facts: confirmedFacts(workspace.profile).slice(0, 2).map((_, index) => index), missions: application.offer.missions.slice(0, 1).map((_, index) => index),
-              });
               if (!saveDocument({ ...editor, id, draft, created: now, updated: now, versions: [] })) return false;
               openDocs(id); return true;
             } });
@@ -209,10 +214,15 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
           reply = thisWeek.map((row) => row.title + " · " + describeDeadline(row.due)).join("\n") || "Aucune échéance enregistrée cette semaine.";
           break;
         }
-        case "applications":
+        case "applications": {
+          const ongoing = intent.inProgress || includesTerm(command, "en cours");
+          setApplicationView(ongoing ? "ongoing" : "all");
+          setAppId("");
           setTab("dossiers");
-          reply = Object.values(workspace.applications).map((app) => app.offer.title + " · " + app.status).join("\n") || "Aucun dossier enregistré.";
+          reply = Object.values(workspace.applications).filter((app) => !ongoing || ongoingCareerStatuses.has(app.status))
+            .map((app) => app.offer.title + " · " + app.status).join("\n") || (ongoing ? "Aucune candidature en cours." : "Aucun dossier enregistré.");
           break;
+        }
         case "profile":
           setProfileText(command); setTab("documents"); reply = "Relis ton texte dans Mon profil, puis confirme la demande d’analyse.";
           break;
@@ -255,7 +265,8 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
             <a href={lead.url} target="_blank" rel="noopener noreferrer" className={styles.action}>Explorer <ArrowUpRight size={16} /></a></article>)}</div></section>}
       </section>}
     </div>}
-    {active === "dossiers" && <Applications selected={selected} select={(id) => { setAppId(id); setFocused(undefined); }} generate={prepare} openDocument={openDocs} />}
+    {active === "dossiers" && <Applications selected={selected} select={(id) => { setAppId(id); setFocused(undefined); }} generate={prepare}
+      openDocument={openDocs} view={applicationView} setView={setApplicationView} />}
     {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={workspace.documents[docId]}
       kind={kind} selectApplication={(id) => { setAppId(id); setDocId(""); }} open={openDocs} profileText={profileText} />}
     {active === "veille" && <section className={styles.watch}>
