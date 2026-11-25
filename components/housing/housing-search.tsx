@@ -1,0 +1,484 @@
+"use client";
+
+import { House } from "lucide-react";
+import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { choices, fields, matchListing, optionalFields, readCriteria,
+  type Coordinates, type Criteria, type Field, type Intent, type Listing, type SearchResults } from "../../lib/housing/contract";
+import styles from "./housing.module.css";
+
+const storageKey = "capycap:housing:v1";
+const changeEvent = "capycap:housing-change";
+const statuses = ["À contacter", "Contacté", "Visite prévue", "Écarté"] as const;
+type Favorite = { listing: Listing; status: typeof statuses[number]; rating: number };
+type Stored = { criteria: Criteria; favorites: Favorite[] };
+const empty: Stored = { criteria: {}, favorites: [] };
+const emptyResults: SearchResults = { listings: [], leads: [] };
+const groups: [string, Field[]][] = [
+  ["Localisation", ["country", "city", "district", "neighborhood", "area", "anchor", "reference", "radius", "commute"]],
+  ["Budget", ["budget", "charges", "deposit"]],
+  ["Logement", ["type", "furnished", "surface", "rooms", "equipment", "accessibility"]],
+  ["Dates", ["moveIn", "duration"]],
+];
+const numbers = ["radius", "commute", "budget", "deposit", "surface", "rooms", "duration"];
+const wholeNumbers = ["commute", "rooms", "duration"];
+const pageSize = 5;
+let lastSnapshot: string | null = null;
+let lastStored = empty;
+
+function safeListing(value: unknown): value is Listing {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Listing;
+  try {
+    const url = new URL(item.url);
+    return url.protocol === "https:" && !url.username && !url.password &&
+      [item.title, item.location, item.source, item.retrieved].every((field) => typeof field === "string") &&
+      Number.isFinite(Date.parse(item.retrieved)) &&
+      [item.price, item.surface].every((field) => field === undefined || Number.isFinite(field)) &&
+      [item.charges, item.type, item.furnished].every((field) => field === undefined || typeof field === "string");
+  } catch { return false; }
+}
+
+function getStored(): Stored {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw === lastSnapshot) return lastStored;
+    const parsed = raw ? JSON.parse(raw) : empty;
+    const favorites = Array.isArray(parsed?.favorites) ? parsed.favorites.filter((item: Favorite) =>
+      item && safeListing(item.listing) && statuses.includes(item.status) && Number.isInteger(item.rating) && item.rating >= 0 && item.rating <= 5) : [];
+    lastStored = { criteria: readCriteria(parsed?.criteria) ?? {}, favorites };
+    lastSnapshot = raw;
+    return lastStored;
+  } catch { return empty; }
+}
+
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(changeEvent, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(changeEvent, callback);
+  };
+}
+
+function writeStored(stored: Stored) {
+  localStorage.setItem(storageKey, JSON.stringify(stored));
+  window.dispatchEvent(new Event(changeEvent));
+}
+
+async function api<T>(body: object): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch("/api/housing", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+  } catch { throw new Error("La connexion au service logement a échoué. Réessaie."); }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.message ?? "Le service logement est momentanément indisponible.");
+  return data;
+}
+
+function listingFacts(listing: Listing): [string, string][] {
+  return [
+    ["Loyer mensuel", listing.price === undefined ? "Prix non vérifié" : listing.price.toLocaleString("fr-FR") + " €"],
+    ["Charges", listing.charges ?? "Non vérifiées"], ["Localisation", listing.location],
+    ["Surface", listing.surface === undefined ? "Non vérifiée" : listing.surface + " m²"], ["Type", listing.type ?? "Non vérifié"],
+    ["Mobilier", listing.furnished ?? "Non vérifié"],
+    ["Pièces", listing.rooms === undefined ? "Non vérifiées" : String(listing.rooms)],
+    ["Dépôt", listing.deposit === undefined ? "Non vérifié" : listing.deposit.toLocaleString("fr-FR") + " €"],
+    ["Disponibilité", "Non vérifiée"],
+    ["Source", listing.source], ["Récupération", new Date(listing.retrieved).toLocaleDateString("fr-FR")],
+  ];
+}
+
+function explain(listing: Listing, criteria: Criteria, anchor?: Coordinates) {
+  const { checks } = matchListing(listing, criteria, anchor);
+  return checks.length ? checks.map(({ field, result }) =>
+    fields[field] + " — " + ({ yes: "correspond", no: "hors critère", unknown: "à vérifier" })[result]).join(" · ")
+    : "Les critères saisis ne peuvent pas être comparés aux informations de cette offre.";
+}
+
+function HousingField({ field, value, onChange }: { field: Field; value: string; onChange: (value: string) => void }) {
+  const options = choices[field as keyof typeof choices];
+  return <label>{fields[field]}
+    {options ? <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">{field === "type" ? "Tous types" : "Sans préférence"}</option>
+      {options.filter((item) => item !== "Ma position actuelle" || value === item).map((item) => <option key={item}>{item}</option>)}
+    </select> : <input value={value} maxLength={160} onChange={(event) => onChange(event.target.value)}
+      type={field === "moveIn" ? (value.length === 7 ? "month" : "date") : numbers.includes(field) ? "number" : "text"}
+      min={field === "deposit" ? 0 : numbers.includes(field) ? 1 : undefined}
+      max={field === "radius" ? 500 : undefined}
+      step={numbers.includes(field) && !wholeNumbers.includes(field) ? "0.01" : undefined}
+      list={field === "radius" ? "housing-radii" : undefined} />}
+  </label>;
+}
+
+function ListingMap({ listings }: { listings: Listing[] }) {
+  const mapped = listings.filter(({ coordinates }) => coordinates &&
+    Math.abs(coordinates.lat) <= 90 && Math.abs(coordinates.lon) <= 180);
+  const [active, setActive] = useState("");
+  const selected = mapped.find(({ url }) => url === active);
+  if (!mapped.length) return null;
+  return <details><summary>Carte des annonces localisées</summary>
+    <div className={styles.stack}>
+      <p>Choisis une annonce pour charger sa position publiée depuis OpenStreetMap.</p>
+      <div className={styles.row}>{mapped.map(({ url, title }) => <button key={url} type="button" onClick={() => setActive(url)}>{title}</button>)}</div>
+      {selected?.coordinates && <iframe loading="lazy" title={selected.title} className={styles.map} referrerPolicy="no-referrer"
+        src={"https://www.openstreetmap.org/export/embed.html?" + new URLSearchParams({
+          bbox: [selected.coordinates.lon - .01, selected.coordinates.lat - .01,
+            selected.coordinates.lon + .01, selected.coordinates.lat + .01].join(","),
+          marker: selected.coordinates.lat + "," + selected.coordinates.lon,
+        })} />}
+    </div>
+  </details>;
+}
+
+export function HousingSearch() {
+  const stored = useSyncExternalStore(subscribe, getStored, () => empty);
+  const [draft, setDraft] = useState<Criteria | null>(null);
+  const criteria = draft ?? stored.criteria;
+  const [searched, setSearched] = useState<Criteria | null>(null);
+  const [searchAnchor, setSearchAnchor] = useState<Coordinates>();
+  const [campus, setCampus] = useState<{ address: string; point: Coordinates }>();
+  const [results, setResults] = useState(emptyResults);
+  const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [approximate, setApproximate] = useState<{ city: string; country: string; point: Coordinates } | null>(null);
+  const locationAttempt = useRef(0);
+  const form = useRef<HTMLFormElement>(null);
+  const running = useRef(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [question, setQuestion] = useState("");
+  const [turns, setTurns] = useState<{ question: string; reply: string }[]>([]);
+  const [pending, setPending] = useState<Listing[]>([]);
+  const [compare, setCompare] = useState<Listing[]>([]);
+  const [sort, setSort] = useState("relevance");
+  const [limit, setLimit] = useState(pageSize);
+
+  const ordered = results.listings.map((item) => ({ item, match: matchListing(item, searched ?? {}, searchAnchor) }))
+    .filter(({ match }) => !match.rejected).sort((a, b) => {
+      if (sort === "price") return (a.item.price ?? Infinity) - (b.item.price ?? Infinity);
+      if (sort === "surface") return (b.item.surface ?? -1) - (a.item.surface ?? -1);
+      return b.match.score - a.match.score;
+    });
+  const visible = ordered.slice(0, limit);
+
+  function update(field: Field, value: string) {
+    setDraft((previous) => ({ ...(previous ?? stored.criteria), [field]: value }));
+  }
+
+  function save(listings: Listing[]) {
+    try {
+      const current = getStored();
+      const favorites = [...current.favorites];
+      for (const listing of listings) {
+        if (favorites.some((favorite) => favorite.listing.url === listing.url)) continue;
+        const snapshot = { ...listing };
+        delete snapshot.coordinates;
+        favorites.push({ listing: snapshot, status: "À contacter", rating: 0 });
+      }
+      writeStored({ ...current, favorites });
+      setNotice(listings.length === 1 ? "Cette annonce figure dans tes favoris." : "Ces annonces figurent dans tes favoris.");
+      setPending([]);
+    } catch { setError("Le navigateur n’a pas pu enregistrer les favoris."); }
+  }
+
+  function changeFavorite(url: string, patch: Partial<Favorite> | null) {
+    try {
+      const current = getStored();
+      writeStored({ ...current, favorites: current.favorites.flatMap((item) =>
+        item.listing.url !== url ? [item] : patch ? [{ ...item, ...patch }] : []) });
+    } catch { setError("Le navigateur n’a pas pu mettre à jour les favoris."); }
+  }
+
+  async function search(input: Criteria) {
+    const validated = readCriteria(input);
+    if (!validated) throw new Error("Vérifie les critères et les valeurs du formulaire.");
+    if (!validated.city && !validated.area) throw new Error("Indique une ville ou une zone géographique.");
+    const data = await api<SearchResults>({ action: "search", criteria: validated });
+    const point = validated.anchor === choices.anchor[0] && validated.city === approximate?.city ? approximate?.point :
+      validated.anchor === choices.anchor[1] && validated.reference === campus?.address ? campus?.point : undefined;
+    setSearchAnchor(point);
+    setSearched(validated);
+    setResults(data);
+    setLimit(pageSize);
+    return data;
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try { await action(); }
+    catch (problem) { setError(problem instanceof Error ? problem.message : "La demande a échoué."); }
+    finally { running.current = false; setBusy(false); }
+  }
+
+  async function ask(event: FormEvent) {
+    event.preventDefault();
+    const command = question.trim();
+    if (!command) return;
+    await run(async () => {
+      const current = readCriteria(criteria);
+      if (!current) throw new Error("Corrige les critères invalides du formulaire avant d’utiliser le chat.");
+      const intent = await api<Intent>({ action: "interpret", question: command, criteria: current });
+      const selected = intent.positions.flatMap((position) => visible[position - 1]?.item ?? []);
+      let reply: string;
+      switch (intent.action) {
+        case "explain":
+          reply = selected.length && searched ? selected.map((listing) => listing.title + " — " + explain(listing, searched, searchAnchor)).join("\n")
+            : "Indique le numéro d’une annonce visible.";
+          break;
+        case "save":
+          if (selected.length && selected.length === intent.positions.length) {
+            setPending(selected);
+            reply = "Confirme l’ajout aux favoris ci-dessous.";
+          } else reply = "Indique le numéro des annonces visibles à garder.";
+          break;
+        case "locate":
+          setConsent(true);
+          reply = "Tu peux choisir d’autoriser ta localisation dans le formulaire ou saisir une ville.";
+          break;
+        case "search": {
+          const next = readCriteria({ ...current, ...intent.patch });
+          if (!next) throw new Error("Cappy n’a pas pu valider les nouveaux critères.");
+          setDraft(next);
+          if (next.city !== approximate?.city || next.anchor !== choices.anchor[0]) setApproximate(null);
+          if (!next.city && !next.area) {
+            reply = "J’ai mis à jour le formulaire. Quelle ville ou zone veux-tu explorer ?";
+            break;
+          }
+          // Keep the form update if the downstream search is unavailable.
+          try {
+            await search(next);
+            reply = "J’ai appliqué tes critères. Les résultats sont affichés sous le formulaire.";
+          } catch (problem) {
+            reply = "J’ai appliqué tes critères au formulaire. " + (problem instanceof Error ? problem.message : "La recherche a échoué.");
+          }
+          if (next.commute) reply += " Les temps de trajet restent à vérifier.";
+          break;
+        }
+        default:
+          reply = "Précise une ville, un critère à modifier ou le numéro d’une annonce. Indique une date ou un mois pour l’emménagement.";
+      }
+      setQuestion("");
+      setTurns((old) => [...old.slice(-7), { question: command, reply }]);
+    });
+  }
+
+  function clearLocation() {
+    locationAttempt.current++;
+    setLocating(false);
+    setConsent(false);
+    if (!approximate) return;
+    setDraft({ ...criteria, city: criteria.city === approximate.city ? "" : criteria.city,
+      country: criteria.country === approximate.country ? "" : criteria.country,
+      anchor: criteria.anchor === choices.anchor[0] ? "" : criteria.anchor });
+    setApproximate(null);
+    setSearched(null);
+    setSearchAnchor(undefined);
+    setResults(emptyResults);
+  }
+
+  function locate() {
+    setConsent(false);
+    setError("");
+    if (!navigator.geolocation) { setError("La géolocalisation est indisponible. Saisis une ville."); return; }
+    const id = ++locationAttempt.current;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      if (id !== locationAttempt.current) return;
+      try {
+        const point = { lat: Number(coords.latitude.toFixed(2)), lon: Number(coords.longitude.toFixed(2)) };
+        const location = await api<{ city: string; country: string }>({ action: "locate", consent: true, ...point });
+        if (id !== locationAttempt.current) return;
+        setApproximate({ ...location, point });
+        setDraft((previous) => ({ ...(previous ?? stored.criteria), ...location,
+          district: "", neighborhood: "", area: "", anchor: choices.anchor[0], radius: previous?.radius || criteria.radius || "5" }));
+        setNotice("Ville approximative trouvée. Vérifie le formulaire puis lance la recherche.");
+      } catch (problem) {
+        if (id === locationAttempt.current) setError((problem instanceof Error ? problem.message : "Localisation indisponible.") + " Tu peux saisir une ville.");
+      } finally { if (id === locationAttempt.current) setLocating(false); }
+    }, () => {
+      if (id !== locationAttempt.current) return;
+      setLocating(false);
+      setError("Localisation refusée ou indisponible. Tu peux saisir une ville.");
+    }, { enableHighAccuracy: false, timeout: 9000, maximumAge: 5 * 60_000 });
+  }
+
+  function storeCriteria() {
+    const validated = readCriteria(criteria);
+    if (!validated) { setError("Vérifie les critères avant de les enregistrer."); return; }
+    if (approximate || validated.anchor === choices.anchor[0]) {
+      delete validated.city;
+      delete validated.country;
+      delete validated.anchor;
+    }
+    try {
+      writeStored({ ...getStored(), criteria: validated });
+      setNotice("Préférences enregistrées sur ce navigateur.");
+    } catch { setError("Le navigateur n’a pas pu enregistrer les préférences."); }
+  }
+
+  const flexible = new Set(criteria.preferred?.split(",") ?? []);
+  return <div className={styles.workspace}>
+    <div aria-live="polite">{notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}</div>
+    <div className={styles.columns}>
+      <section className="module-card" aria-labelledby="housing-form-title">
+        <h2 id="housing-form-title">Recherche de logement</h2>
+        <form ref={form} onSubmit={(event) => { event.preventDefault(); void run(async () => { await search(criteria); }); }}>
+          <fieldset disabled={busy || locating} className={styles.stack}>
+            {groups.map(([group, groupFields], index) => index === 0 ?
+              <fieldset key={group}><legend>{group}</legend><div className={styles.formGrid}>
+                {groupFields.map((field) => <HousingField key={field} field={field} value={criteria[field] ?? ""} onChange={(value) => update(field, value)} />)}
+              </div></fieldset> :
+              <details key={group} open={index <= 2 ? true : undefined}><summary>{group}</summary><div className={styles.formGrid}>
+                {groupFields.map((field) => <HousingField key={field} field={field} value={criteria[field] ?? ""} onChange={(value) => update(field, value)} />)}
+              </div></details>)}
+            <datalist id="housing-radii">{[2, 5, 10, 20].map((value) => <option key={value} value={value} />)}</datalist>
+            <details><summary>Préférences flexibles</summary><div className={styles.formGrid}>
+              <p>Coche les critères flexibles. Les autres servent à écarter les incompatibilités confirmées.</p>
+              {optionalFields.filter((field) => criteria[field]).map((field) =>
+                <label key={field} className={styles.check}><input type="checkbox" checked={flexible.has(field)} onChange={(event) => {
+                  if (event.target.checked) flexible.add(field); else flexible.delete(field);
+                  update("preferred", [...flexible].join(","));
+                }} /> {fields[field]}</label>)}
+            </div></details>
+            <div className={styles.row}>
+              <button className={styles.primary} type="submit">{busy ? "Recherche en cours…" : "Rechercher avec Cappy"}</button>
+              <button type="button" onClick={() => setConsent(true)}>Rechercher près de moi</button>
+              <button type="button" onClick={storeCriteria}>Enregistrer mes préférences</button>
+            </div>
+          </fieldset>
+          {consent && <div className={styles.note} role="group" aria-label="Autorisation de localisation">
+            <p>Veux-tu que j’utilise ta localisation approximative pour chercher des logements près de toi ? CapyCap arrondit ta position dans le navigateur et la transmet à l’IGN pour trouver ta commune en France. Quand tu lances la recherche, Tavily reçoit cette commune. Tu peux aussi saisir une ville.</p>
+            <div className={styles.row}>
+              <button type="button" onClick={locate}>Autoriser ma localisation</button>
+              <button type="button" onClick={() => {
+                setConsent(false);
+                form.current?.querySelectorAll("input")[1]?.focus();
+              }}>Non merci, saisir une ville</button>
+            </div>
+          </div>}
+          {locating && <p role="status">Recherche de ta commune…</p>}
+          {(approximate || locating) && <button type="button" onClick={clearLocation}>Effacer ma localisation</button>}
+          {criteria.anchor === choices.anchor[1] && criteria.reference?.trim() && <div className={styles.note}>
+            <p>CapyCap peut envoyer l’adresse de ton point de référence à l’IGN pour vérifier le rayon à vol d’oiseau. Indique le numéro, la rue et le code postal.</p>
+            <button disabled={busy || locating} type="button" onClick={() => void run(async () => {
+              const address = criteria.reference?.trim();
+              if (!address) return;
+              const point = await api<Coordinates>({ action: "reference", consent: true, reference: address });
+              setCampus({ address, point });
+              setNotice("Point de référence confirmé. Lance la recherche pour appliquer le rayon.");
+            })}>Autoriser la vérification de l’adresse</button>
+          </div>}
+          {(criteria.radius || criteria.reference || criteria.commute) && <p>Le rayon est calculé à vol d’oiseau lorsque les deux points sont connus. Les temps de trajet restent à vérifier.</p>}
+        </form>
+      </section>
+      <section className="module-card" aria-labelledby="housing-chat-title">
+        <h2 id="housing-chat-title">Parle logement avec Cappy</h2>
+        <p>Décris ta recherche, change ton budget ou demande pourquoi une annonce te correspond.</p>
+        <div className={styles.transcript} aria-live="polite">{turns.map((turn, index) => <div className={styles.note} key={index}>
+          <p><strong>Toi</strong> — {turn.question}</p><p><strong>Cappy</strong> — {turn.reply}</p>
+        </div>)}</div>
+        <form onSubmit={ask}>
+          <label>Ton message<textarea maxLength={1000} value={question} onChange={(event) => setQuestion(event.target.value)} /></label>
+          <button className={styles.primary} disabled={busy || locating || !question.trim()} type="submit">Envoyer à Cappy</button>
+        </form>
+        {pending.length > 0 && <div className={styles.note}>
+          <p>Ajouter aux favoris</p><ul>{pending.map((item) => <li key={item.url}>{item.title}</li>)}</ul>
+          <div className={styles.row}>
+            <button type="button" onClick={() => save(pending)}>Confirmer</button>
+            <button type="button" onClick={() => setPending([])}>Annuler</button>
+          </div>
+        </div>}
+      </section>
+    </div>
+    {searched && <section className="module-card" aria-labelledby="housing-results-title" aria-busy={busy}>
+      <h2 id="housing-results-title">Résultats · {searched.city || searched.area}</h2>
+      {visible.length === 0 ? <p>Aucune annonce exploitable pour ces critères. Essaie une zone plus large ou rends un critère flexible.</p> :
+        <div className={styles.stack}>
+          <div className={styles.row}>
+            <p>{ordered.length} annonce{ordered.length > 1 ? "s" : ""} · disponibilité à confirmer auprès de la source</p>
+            <label>Trier par<select value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="relevance">Pertinence</option><option value="price">Prix croissant</option><option value="surface">Surface décroissante</option>
+            </select></label>
+          </div>
+          <details><summary>Comment les annonces sont classées</summary><p>Le tri privilégie le nombre de critères impératifs confirmés, puis le nombre de préférences flexibles confirmées. Les informations inconnues ne comptent pas. Une incompatibilité confirmée sur un critère impératif écarte l’annonce.</p></details>
+          <div className={styles.cards}>{visible.map(({ item, match }, index) => {
+            const favorite = stored.favorites.some(({ listing }) => listing.url === item.url);
+            const compared = compare.some(({ url }) => url === item.url);
+            const label = match.unknown ? "Informations à vérifier" : match.checks.every(({ result }) => result === "yes") ?
+              "Correspondance élevée" : "Correspondance partielle";
+            return <article className={styles.note + " " + styles.stack} key={item.url}>
+              <div className={styles.art} aria-hidden="true"><House size={35} /></div>
+              <h3>{index + 1}. {item.title}</h3>
+              <p><strong>{label}</strong></p>
+              <dl>{listingFacts(item).map(([name, value]) => <div key={name} style={{ display: "contents" }}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+              <details><summary>Pourquoi cette offre ?</summary><p>{explain(item, searched, searchAnchor)}</p></details>
+              <div className={styles.row}>
+                <a className={styles.action} href={item.url} target="_blank" rel="noopener noreferrer">Voir l’annonce</a>
+                <button type="button" onClick={() => favorite ? changeFavorite(item.url, null) : save([item])}>{favorite ? "Retirer des favoris" : "Ajouter aux favoris"}</button>
+                <button type="button" aria-pressed={compared} onClick={() => {
+                  if (compared) setCompare((old) => old.filter(({ url }) => url !== item.url));
+                  else if (compare.length < 3) setCompare((old) => [...old, item]);
+                  else setNotice("Retire une offre du comparatif pour en ajouter une autre.");
+                }}>{compared ? "Retirer du comparatif" : "Comparer"}</button>
+              </div>
+            </article>;
+          })}</div>
+          {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>Voir plus</button>}
+          <ListingMap listings={visible.map(({ item }) => item)} />
+        </div>}
+      {results.leads.length > 0 && <details><summary>Pistes à consulter ({results.leads.length})</summary>
+        <p>Ces pages peuvent contenir des offres. Vérifie les informations sur les sites d’origine.</p>
+        <ul>{results.leads.map((lead) => <li key={lead.url}><a href={lead.url} target="_blank" rel="noopener noreferrer">{lead.title}</a> · {lead.source}</li>)}</ul>
+      </details>}
+    </section>}
+    {compare.length > 0 && <section className="module-card" aria-labelledby="housing-compare-title">
+      <h2 id="housing-compare-title">Comparer les logements ({compare.length}/3)</h2>
+      <div className={styles.table}><table>
+        <thead><tr><th scope="col">Critère</th>{compare.map((item) => <th key={item.url} scope="col">
+          {item.title} <button type="button" onClick={() => setCompare((old) => old.filter(({ url }) => url !== item.url))}>Retirer</button>
+        </th>)}</tr></thead>
+        <tbody>{listingFacts(compare[0]).map(([name], index) => <tr key={name}><th scope="row">{name}</th>
+          {compare.map((item) => <td key={item.url}>{listingFacts(item)[index][1]}</td>)}</tr>)}</tbody>
+      </table></div>
+    </section>}
+    <section className="module-card" aria-labelledby="housing-favorites-title">
+      <h2 id="housing-favorites-title">Mes logements favoris</h2>
+      <p>Favoris et préférences sont enregistrés sur ce navigateur.</p>
+      {Object.keys(stored.criteria).length > 0 && <details><summary>Mes préférences enregistrées</summary>
+        <div className={styles.stack}>
+          <dl>{Object.entries(stored.criteria).filter(([field]) => field !== "preferred").map(([field, value]) =>
+            <div key={field} style={{ display: "contents" }}><dt>{fields[field as Field]}</dt><dd>{value}</dd></div>)}</dl>
+          <div className={styles.row}>
+            <button disabled={busy || locating} type="button" onClick={() => void run(async () => {
+              clearLocation(); setDraft(stored.criteria); await search(stored.criteria);
+            })}>Relancer la recherche</button>
+            <button type="button" onClick={() => {
+              try { writeStored({ ...getStored(), criteria: {} }); setNotice("Préférences enregistrées effacées."); }
+              catch { setError("Le navigateur n’a pas pu effacer les préférences."); }
+            }}>Effacer les préférences</button>
+          </div>
+        </div>
+      </details>}
+      {stored.favorites.length === 0 && <p>Tu n’as encore aucun logement favori.</p>}
+      <div className={styles.cards}>{stored.favorites.map(({ listing, status, rating }) =>
+        <article className={styles.note + " " + styles.stack} key={listing.url}>
+          <h3>{listing.title}</h3>
+          <a href={listing.url} target="_blank" rel="noopener noreferrer">Voir l’annonce · {listing.source}</a>
+          <label>Suivi<select value={status} onChange={(event) => changeFavorite(listing.url, { status: event.target.value as Favorite["status"] })}>
+            {statuses.map((value) => <option key={value}>{value}</option>)}
+          </select></label>
+          <label>Note<select value={rating} onChange={(event) => changeFavorite(listing.url, { rating: Number(event.target.value) })}>
+            <option value={0}>Sans note</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}/5</option>)}
+          </select></label>
+          <button type="button" onClick={() => changeFavorite(listing.url, null)}>Retirer ce favori</button>
+        </article>)}</div>
+    </section>
+  </div>;
+}
