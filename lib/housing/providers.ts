@@ -1,11 +1,13 @@
 import "server-only";
 import { isRecord } from "../cappy-chat/contract";
-import { choices, fields, roomOptions, readIntent, type Coordinates, type Criteria, type Lead, type Listing, type SearchResults } from "./contract";
+import { choices, fields, roomOptions, readIntent, type Coordinates, type Criteria, type SearchResults } from "./contract";
 
-import { accessOptions, equipmentOptions, fold, splitOptions } from "./suggestions";
+import { accessOptions, equipmentOptions } from "./suggestions";
+import { housingLeads, immojeuneDirectoryLinks, immojeuneReference, outsideArea, readCandidate, safeWebUrl, sources, type Candidate } from "./discovery";
+import { propertyPhotos, readImmojeuneListing } from "./immojeune";
 
 export class HousingError extends Error {
-  constructor(message: string, readonly status = 502) { super(message); }
+  constructor(message: string, readonly status = 502, readonly upstreamStatus?: number) { super(message); }
 }
 
 async function requestJson(url: string, provider: string, init: RequestInit) {
@@ -13,7 +15,9 @@ async function requestJson(url: string, provider: string, init: RequestInit) {
     const response = await fetch(url, { ...init, cache: "no-store", redirect: "error" });
     if (!response.ok) {
       await response.body?.cancel();
-      if ([401, 403].includes(response.status)) throw new HousingError("Accès " + provider + " refusé. Vérifie la configuration côté serveur.", 503);
+      if ([401, 403].includes(response.status)) {
+        throw new HousingError("Accès " + provider + " refusé (HTTP " + response.status + "). Vérifie la configuration côté serveur.", 503, response.status);
+      }
       if ([429, 432, 433].includes(response.status)) throw new HousingError("Quota " + provider + " atteint. Réessaie plus tard.", 429);
       throw new HousingError(provider + " est momentanément indisponible.", 502);
     }
@@ -24,150 +28,195 @@ async function requestJson(url: string, provider: string, init: RequestInit) {
   }
 }
 
-const sources = {
-  "pap.fr": "PAP", "lokaviz.fr": "Lokaviz", "monlogementetudiant.gouv.fr": "Mon Logement Étudiant",
-  "trouverunlogement.lescrous.fr": "Les Crous", "studapart.com": "Studapart", "immojeune.com": "Immojeune",
-  "lacartedescolocs.fr": "La Carte des Colocs", "lesbellesannees.com": "Les Belles Années",
-  "adele.org": "Adele", "nexity-studea.com": "Nexity Studéa",
-} as const;
-
-function readLead(value: unknown) {
-  if (!isRecord(value) || typeof value.url !== "string" || typeof value.title !== "string") return null;
-  try {
-    const url = new URL(value.url);
-    const domain = url.hostname.replace(/^www\./, "");
-    if (url.protocol !== "https:" || url.port || url.username || url.password || !Object.hasOwn(sources, domain)) return null;
-    url.hash = "";
-    for (const key of [...url.searchParams.keys()]) {
-      if (/^(utm_|gclid$|fbclid$)/.test(key)) url.searchParams.delete(key);
-    }
-    const title = value.title.trim().slice(0, 180);
-    return title ? { url: url.href, title, source: sources[domain as keyof typeof sources] } : null;
-  } catch { return null; }
-}
-
-function readPapListing(lead: Lead, value: Record<string, unknown>, retrieved: string): Listing | null {
-  if (lead.source !== "PAP" || !/^\/annonces\/[a-z0-9-]+-r\d+\/?$/.test(new URL(lead.url).pathname)) return null;
-  const title = lead.title.replace(/\s*[|–-]\s*Particulier à Particulier.*$/i, "").replace(/[\u00a0\u202f]/g, " ");
-  if (!/^location\b/i.test(title)) return null;
-  const headline = title.split(/\s+-\s+/)[0];
-  const content = typeof value.content === "string" ? value.content.slice(0, 3000).replace(/[\u00a0\u202f]/g, " ") : "";
-  if (/annonce (?:désactivée|expirée|supprimée)|ce bien (?:a été loué|n’est plus disponible)/i.test(content)) return null;
-  const surfaceMatch = /(?:\s|^)(\d{1,4}(?:[,.]\d{1,2})?)\s*m[²2](?=\s)/i.exec(headline);
-  const location = surfaceMatch && headline.slice(surfaceMatch.index + surfaceMatch[0].length)
-    .replace(/\s+\d[\d ,.]*\s*€.*$/, "").trim();
-  if (!location || !/\p{L}{2}/u.test(location)) return null;
-  const money = /(?:^|\s)(\d{1,3}(?:[ .]\d{3})+|\d{1,6})(?:,(\d{2}))?\s*€/.exec(title);
-  const amount = money ? Number(money[1].replace(/[ .]/g, "") + "." + (money[2] ?? "0")) : undefined;
-  let charges: string | undefined;
-  if (amount) {
-    const display = amount.toLocaleString("fr-FR").replace(/[\u00a0\u202f]/g, " ");
-    const variants = new Set([display, display.replaceAll(" ", "."), String(amount).replace(".", ",")]);
-    for (const variant of variants) {
-      const escaped = variant.replace(/[.]/g, "\\.");
-      for (const base of choices.charges) {
-        if (new RegExp("(?:^|[^\\d.,])" + escaped + "\\s*€\\s*" + base + "|" + base + "\\s*[:–-]?\\s*" + escaped + "\\s*€", "i").test(content)) charges = base;
-      }
-    }
-  }
-  const type = /\bstudio\b/i.test(headline) ? "Studio" :
-    choices.type.find((item) => new RegExp("\\b" + item + "\\b", "i").test(headline));
-  const furnished = /^location non meublée\b|^location vide\b/i.test(headline) ? "Non meublé" :
-    /^location meublée\b/i.test(headline) ? "Meublé" : undefined;
-  const deposit = /dépôt de garantie\s*[:–-]?\s*(\d{1,3}(?:[ .]\d{3})+|\d{1,6})(?:,(\d{2}))?\s*€/i.exec(content);
-  const rooms = /\b(\d{1,2})\s*pièces?\b/i.exec(headline) ??
-    /(?:^|[\n.!?•]\s*)(\d{1,2})\s*pièces?\b/i.exec(content);
-  const explicitRooms = /(?:^|[\n.!?]\s*)Pièces\s*:\s*(\d{1,2})\b/i.exec(content);
-  const bedrooms = /(?:^|[\s•])(\d{1,2})\s*chambres?\b/i.exec(content);
-  const facts = (label: string, options: readonly string[]) => {
-    const line = new RegExp("(?:^|[\\n.!?]\\s*)" + label + "\\s*:\\s*([^\\n.!?]+)", "i").exec(content)?.[1];
-    if (!line) return undefined;
-    const parts = splitOptions(line).map(fold);
-    const known = options.filter((option) => parts.includes(fold(option)));
-    return known.length ? known : undefined;
-  };
-  const city = /^([\p{L}][\p{L} ’'–-]*?)(?:\s+\d{1,2}(?:e|er|ème))?\s*\((\d{5})\)$/iu.exec(location)?.[1].trim();
-  const district = /\b(?:Paris|Lyon|Marseille) (\d{1,2}(?:er|e|ème))\b/i.exec(location)?.[1].toLowerCase();
-  const neighborhood = /(?:^|[\n.!?]\s*)Quartier\s*:\s*([\p{L} ’'–-]{2,65})(?=$|[\n.;])/iu.exec(content)?.[1].trim();
-  return { ...lead, title, retrieved, location, city, country: city ? "France" : undefined, district, neighborhood,
-    bedrooms: bedrooms ? Number(bedrooms[1]) : undefined,
-    equipment: facts("Équipements", equipmentOptions), accessibility: facts("Accessibilité", accessOptions),
-    deposit: deposit ? Number(deposit[1].replace(/[ .]/g, "") + "." + (deposit[2] ?? "0")) : undefined,
-    rooms: rooms || explicitRooms ? Number((rooms ?? explicitRooms)?.[1]) : undefined,
-    surface: Number(surfaceMatch[1].replace(",", ".")), price: amount || undefined, charges, type, furnished };
-}
-
 export interface HousingProvider {
   search(criteria: Criteria): Promise<SearchResults>;
 }
 
-function searchQuery(criteria: Criteria) {
+function searchQuery(criteria: Criteria, targeted = false) {
   const { city, country, district, neighborhood, area, type, furnished, budget, charges,
     deposit, surface, rooms, exactRooms, equipment, accessibility, moveIn, duration, available, verifiedAccess } = criteria;
-  return ["annonce location logement étudiant", city, district, neighborhood, area, country, type, furnished,
-    budget && "loyer maximum " + budget + " €", charges, deposit && "dépôt maximum " + deposit + " €",
-    surface && surface + " m² minimum", rooms && rooms + " pièces", exactRooms && roomOptions[exactRooms as keyof typeof roomOptions], equipment, accessibility, available && "disponibilité confirmée", verifiedAccess && "accessibilité documentée",
-    moveIn && "emménagement " + moveIn, duration && duration + " mois"].filter(Boolean).join(" ").slice(0, 400);
+  return [
+    "fiche d’annonce individuelle location", type || "studio appartement", city, district, neighborhood, area, country,
+    furnished, budget && "loyer mensuel maximum " + budget + " €", charges, surface && surface + " m² minimum",
+    rooms && rooms + " pièces", exactRooms && roomOptions[exactRooms as keyof typeof roomOptions],
+    targeted && "ImmoJeune description du logement référence surface m² loyer",
+    deposit && "dépôt maximum " + deposit + " €", equipment, accessibility, available && "disponibilité confirmée",
+    verifiedAccess && "accessibilité documentée", moveIn && "emménagement " + moveIn, duration && duration + " mois",
+  ].filter(Boolean).join(" ").slice(0, 400);
+}
+
+type IndexedCandidate = { candidate: Candidate; excerpt: string };
+
+async function discoverWithTavily(criteria: Criteria, headers: HeadersInit, signal: AbortSignal, targeted = false) {
+  const data = await requestJson("https://api.tavily.com/search", "Tavily", {
+    method: "POST", headers,
+    body: JSON.stringify({
+      query: searchQuery(criteria, targeted), search_depth: "basic", max_results: 15,
+      auto_parameters: false, include_domains: targeted ? ["immojeune.com"] : Object.keys(sources),
+      include_raw_content: false, include_images: false, include_answer: false,
+    }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(7000)]),
+  });
+  if (!isRecord(data) || !Array.isArray(data.results)) throw new HousingError("Tavily a renvoyé une réponse illisible.");
+  return data.results.slice(0, 15).flatMap((item: unknown): IndexedCandidate[] => {
+    if (!isRecord(item)) return [];
+    const candidate = readCandidate(item);
+    if (!candidate || outsideArea(candidate.place, criteria)) return [];
+    return [{ candidate, excerpt: typeof item.content === "string" ? item.content.slice(0, 8_000) : "" }];
+  });
+}
+
+function mergeCandidates(...groups: IndexedCandidate[][]) {
+  const unique = new Map<string, IndexedCandidate>();
+  for (const item of groups.flat()) {
+    const id = item.candidate.detailId ? "immojeune:" + item.candidate.detailId : item.candidate.url;
+    if (!unique.has(id)) unique.set(id, item);
+  }
+  return [...unique.values()];
+}
+
+async function probeDetail(item: IndexedCandidate, searchSignal: AbortSignal) {
+  // ImmoJeune lists these paths publicly. PAP's terms reserve extraction and
+  // reuse, so its search links may be shown as leads without fetching the page.
+  const { candidate } = item;
+  if (!candidate.detailId) return { item, status: "unchecked" } as const;
+  const signal = AbortSignal.any([searchSignal, AbortSignal.timeout(3500)]);
+  const url = new URL(candidate.url);
+  try {
+    for (let checks = 0; checks < 2; checks++) {
+      const page = await fetch(url.href, { method: "HEAD", redirect: "manual", cache: "no-store", signal });
+      if (page.ok && page.headers.get("content-type")?.includes("text/html") && !page.headers.has("cf-mitigated")) {
+        return { item, status: "public" } as const;
+      }
+      if ([404, 410].includes(page.status)) return { item, status: "gone" } as const;
+      const redirect = page.headers.get("location");
+      if (page.status >= 300 && page.status < 400 && redirect) {
+        const target = safeWebUrl(new URL(redirect, url).href);
+        if (!target || immojeuneReference(target) !== candidate.detailId) return { item, status: "redirected" } as const;
+        target.search = "";
+        url.href = target.href;
+        candidate.url = url.href;
+        continue;
+      }
+      // Access challenges, forbidden responses and unsupported HEAD requests
+      // stay unverified. They are never sent to another fetcher.
+      break;
+    }
+  } catch { /* Leave unreachable candidates as unverified leads. */ }
+  return { item, status: "unchecked" } as const;
+}
+
+async function extractPages(urls: Set<string>, headers: HeadersInit, signal: AbortSignal, includeImages: boolean) {
+  const results = new Map<string, { content: string; images: string[] }>();
+  if (!urls.size) return results;
+  try {
+    const data = await requestJson("https://api.tavily.com/extract", "Tavily Extract", {
+      method: "POST", headers,
+      body: JSON.stringify({ urls: [...urls], extract_depth: "basic", include_images: includeImages, format: "markdown" }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+    });
+    if (isRecord(data) && Array.isArray(data.results)) {
+      for (const item of data.results) {
+        if (!isRecord(item) || typeof item.url !== "string" || typeof item.raw_content !== "string") continue;
+        const canonical = safeWebUrl(item.url)?.href;
+        if (!canonical || !urls.has(canonical) || !item.raw_content.trim()) continue;
+        const images = Array.isArray(item.images) ? item.images.filter((image): image is string => typeof image === "string").slice(0, 150) : [];
+        results.set(canonical, { content: item.raw_content, images });
+      }
+    }
+  } catch { /* Validated search-index facts and discovery links remain usable. */ }
+  return results;
+}
+
+async function discoverDirectory(batch: IndexedCandidate[], criteria: Criteria, headers: HeadersInit, signal: AbortSignal) {
+  const directories = batch.map(({ candidate }) => candidate).filter((candidate) => candidate.domain === "immojeune.com" &&
+    candidate.kind === "directory" && candidate.place &&
+    /^\/(?:location|logement|appartement)(?:-etudiant|-studio)?\/[a-z0-9-]+-\d{2,3}\.html$/.test(new URL(candidate.url).pathname));
+  const district = Number(criteria.district?.match(/\d{1,2}/)?.[0]) || undefined;
+  const directory = directories.find((candidate) => district ? Number(candidate.place?.district) === district :
+    !candidate.place?.district) ?? directories[0];
+  if (!directory) return undefined;
+  try {
+    const page = await fetch(directory.url, { method: "HEAD", redirect: "error", cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]) });
+    if (page.ok && page.headers.get("content-type")?.includes("text/html") && !page.headers.has("cf-mitigated")) {
+      // A public catalogue can supply original URLs only. Its property facts
+      // and media never flow into the individual listing records.
+      const extracts = await extractPages(new Set([directory.url]), headers, signal, false);
+      const document = extracts.get(directory.url);
+      if (document) return immojeuneDirectoryLinks(directory, document.content, criteria).map((candidate) => ({ candidate, excerpt: "" }));
+    }
+  } catch { /* The original directory remains a discovery link. */ }
+  return [];
 }
 
 const tavily: HousingProvider = {
   async search(criteria) {
-    const key = process.env.TAVILY_API_KEY?.trim() || process.env.TAVILY_API_CAPPYCAP?.trim();
+    const primary = process.env.TAVILY_API_KEY?.trim();
+    const legacy = process.env.TAVILY_API_CAPPYCAP?.trim();
+    const key = primary || legacy;
     if (!key) throw new HousingError("La recherche nécessite TAVILY_API_KEY côté serveur.", 503);
-    const data = await requestJson("https://api.tavily.com/search", "Tavily", {
-      method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({ query: searchQuery(criteria), search_depth: "basic", max_results: 15,
-        auto_parameters: false, include_domains: Object.keys(sources), include_raw_content: false,
-        include_images: false, include_answer: false }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!isRecord(data) || !Array.isArray(data.results)) throw new HousingError("Tavily a renvoyé une réponse illisible.");
-    const seen = new Set<string>();
-    const listings: Listing[] = [];
-    const leads: Lead[] = [];
-    const retrieved = new Date().toISOString();
-    const candidates = data.results.slice(0, 15).flatMap((value: unknown) => {
-      const lead = readLead(value);
-      if (!lead || !isRecord(value)) return [];
-      const listing = readPapListing(lead, value, retrieved);
-      // Only a source-labelled, complete property address can produce a map marker.
-      const address = typeof value.content === "string" ?
-        /(?:^|[\n.!?]\s*)Adresse (?:du bien|du logement)\s*:\s*(\d{1,4}[a-z]?\s+[^\n.;<>]{4,85}?\s+\d{5}\s+[\p{L} -]{2,40})(?=$|[\n.;])/iu.exec(value.content)?.[1] : undefined;
-      const url = new URL(lead.url);
-      const id = listing ? url.pathname.match(/-r\d+/)?.[0] ?? url.pathname : url.href;
-      if (seen.has(id)) return [];
-      seen.add(id);
-      return [{ lead, listing, address }];
-    });
-    // A bounded HEAD request confirms that the original detail URL still responds.
-    // Redirects and blocked requests remain leads, and no source page is scraped.
-    const checked = await Promise.all(candidates.map(async ({ lead, listing, address }, index) => {
-      if (!listing || index >= 10) return { lead };
-      try {
-        const page = await fetch(lead.url, { method: "HEAD", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(3500) });
-        if (page.ok && page.headers.get("content-type")?.includes("text/html")) {
-          if (address) listing.address = address;
-          if (address && index < 3) {
-            try { listing.coordinates = await geocodeHousingReference(address, AbortSignal.timeout(3500)); }
-            catch { /* Keep the sourced listing without a marker. */ }
-          }
-          return { listing };
-        }
-        if (page.status === 404 || page.status === 410) return {};
-      } catch { /* Unconfirmed links are leads. */ }
-      return { lead };
-    }));
-    for (const item of checked) {
-      if (item.listing) listings.push(item.listing);
-      if (item.lead) leads.push(item.lead);
+    let headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+    const signal = AbortSignal.timeout(26_000);
+    let batch;
+    try {
+      batch = await discoverWithTavily(criteria, headers, signal);
+    } catch (error) {
+      // Retry only when the primary credential is invalid and a distinct
+      // credential for this same service is already configured.
+      if (!(error instanceof HousingError) || error.upstreamStatus !== 401 || !legacy || legacy === key) throw error;
+      headers = { ...headers, Authorization: "Bearer " + legacy };
+      batch = await discoverWithTavily(criteria, headers, signal);
     }
-    return { listings, leads };
+    if (!batch.some(({ candidate }) => candidate.detailId)) {
+      try {
+        const links = await discoverDirectory(batch, criteria, headers, signal);
+        batch = mergeCandidates(batch, links ?? await discoverWithTavily(criteria, headers, signal, true));
+      } catch { /* Keep discovery results if the targeted request fails. */ }
+    } else {
+      batch = mergeCandidates(batch);
+    }
+
+    const detailBatch = batch.filter(({ candidate }) => candidate.detailId).slice(0, 5);
+    const probes = await Promise.all(detailBatch.map((item) => probeDetail(item, signal)));
+    const accepted = probes.filter(({ status }) => status === "public").map(({ item }) => item);
+    const discarded = new Set(probes.filter(({ status }) => status === "gone" || status === "redirected").map(({ item }) => item));
+    const extracted = await extractPages(new Set(accepted.map(({ candidate }) => candidate.url)), headers, signal, true);
+    const retrieved = new Date().toISOString();
+    const listings: SearchResults["listings"] = [];
+
+    // Populate only after a distribution agreement explicitly authorizes the
+    // use of the ImmoJeune listing photos from these exact CDN hosts.
+    const licensedHosts = new Set((process.env.HOUSING_IMMOJEUNE_PHOTO_HOSTS ?? "").split(",")
+      .map((host) => host.trim().toLowerCase()).filter((host) => /^[a-z0-9.-]+$/.test(host)));
+    for (const item of accepted) {
+      const { candidate, excerpt } = item;
+      const document = extracted.get(candidate.url);
+      const parsed = readImmojeuneListing(candidate, excerpt, document, retrieved);
+      if (!parsed) continue;
+      const { listing, place } = parsed;
+      if (!outsideArea(place, criteria)) {
+        const photos = document ? propertyPhotos(document, licensedHosts) : [];
+        if (photos.length) {
+          listing.photo = photos[0];
+          listing.photos = photos;
+        }
+        listings.push(listing);
+      }
+      discarded.add(item);
+    }
+    await Promise.all(listings.filter(({ address }) => address).slice(0, 3).map(async (listing) => {
+      try { listing.coordinates = await geocodeHousingReference(listing.address!, AbortSignal.any([signal, AbortSignal.timeout(2500)])); }
+      catch { /* An unconfirmed address has no map marker. */ }
+    }));
+    return { listings, leads: housingLeads(batch.filter((item) => !discarded.has(item)).map(({ candidate }) => candidate), criteria) };
   },
 };
 
 const cache = new Map<string, { expires: number; result: Promise<SearchResults> }>();
 export function searchHousingListings(criteria: Criteria) {
-  const key = searchQuery(criteria).normalize().toLowerCase();
+  const key = JSON.stringify([searchQuery(criteria), criteria.city, criteria.country, criteria.district,
+    criteria.neighborhood, criteria.preferred]).normalize().toLowerCase();
   const previous = cache.get(key);
   if (previous && previous.expires > Date.now()) return previous.result;
   if (cache.size >= 100) cache.delete(cache.keys().next().value!);

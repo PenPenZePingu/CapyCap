@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, House, LocateFixed, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, House, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { choices, fields, localFields, matchListing, optionalFields, readCriteria, refineListings,
   type Coordinates, type Criteria, type Field, type Intent, type Listing, type SearchResults } from "../../lib/housing/contract";
@@ -41,6 +41,10 @@ function mergeCriteria(current: Criteria, patch: Criteria): Criteria {
 }
 let lastSnapshot: string | null = null;
 let lastStored = empty;
+
+function sameListing(a: Listing, b: Listing) {
+  return a.id && b.id ? a.id === b.id : a.url === b.url;
+}
 
 function safeListing(value: unknown): value is Listing {
   if (!value || typeof value !== "object") return false;
@@ -191,7 +195,7 @@ export function HousingSearch() {
       const current = getStored();
       const favorites = [...current.favorites];
       for (const listing of listings) {
-        if (favorites.some((favorite) => favorite.listing.url === listing.url)) continue;
+        if (favorites.some((favorite) => sameListing(favorite.listing, listing))) continue;
         const snapshot = { ...listing };
         delete snapshot.coordinates;
         favorites.push({ listing: snapshot, status: "À contacter", rating: 0 });
@@ -483,15 +487,15 @@ export function HousingSearch() {
       </div> : <div className={styles.stack}>
         <details><summary>Comment les annonces sont classées</summary><p>Le tri privilégie les critères impératifs confirmés, puis les préférences flexibles. Les filtres locaux gardent uniquement les annonces dont les critères filtrés sont confirmés.</p></details>
         <div className={styles.gallery} aria-label="Galerie des annonces">{visible.map(({ item, match }, index) => {
-          const favorite = stored.favorites.some(({ listing }) => listing.url === item.url);
-          const compared = compare.some(({ url }) => url === item.url);
+          const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
+          const compared = compare.some((listing) => sameListing(listing, item));
           const quality = match.unknown ? "Informations à vérifier" : match.checks.every(({ result }) => result === "yes") ?
             "Correspondance élevée" : "Correspondance partielle";
-          return <ListingCard key={item.url} listing={item} position={index + 1} favorite={favorite} compared={compared}
+          return <ListingCard key={item.id ?? item.url} listing={item} position={index + 1} favorite={Boolean(favorite)} compared={compared}
             quality={quality} explanation={explain(match.checks)}
-            onFavorite={() => favorite ? changeFavorite(item.url, null) : save([item])}
+            onFavorite={() => favorite ? changeFavorite(favorite.listing.url, null) : save([item])}
             onCompare={() => {
-              if (compared) setCompare((old) => old.filter(({ url }) => url !== item.url));
+              if (compared) setCompare((old) => old.filter((listing) => !sameListing(listing, item)));
               else if (compare.length < 3) setCompare((old) => [...old, item]);
               else setNotice("Retire une offre du comparatif pour en ajouter une autre.");
             }} />;
@@ -499,16 +503,27 @@ export function HousingSearch() {
         {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>Voir plus</button>}
         <ListingMap listings={visible.map(({ item }) => item)} />
       </div>}
-      {results.leads.length > 0 && <details><summary>Pistes à consulter ({results.leads.length})</summary>
-        <p>Ces pages peuvent contenir des offres. Vérifie les informations sur les sites d’origine.</p>
-        <ul>{results.leads.map((lead) => <li key={lead.url}><a href={lead.url} target="_blank" rel="noopener noreferrer">{lead.title}</a> · {lead.source}</li>)}</ul>
-      </details>}
+      {results.leads.length > 0 && <section className={styles.leadsSection} aria-labelledby="housing-leads-title">
+        <div className={styles.resultsHeader}>
+          <h3 id="housing-leads-title">Pistes à consulter</h3>
+          <p className={styles.leadCount}>{results.leads.length} piste{results.leads.length !== 1 ? "s" : ""}</p>
+        </div>
+        <div className={styles.leadGrid}>{results.leads.map((lead) => <article key={lead.url} className={styles.lead}>
+          <span className={styles.sourceSticker}>{lead.source}</span>
+          <h4>{lead.title}</h4>
+          <p className={styles.leadPlace}><MapPin size={16} aria-hidden="true" />{lead.location ?? "Localisation non confirmée"}</p>
+          <p>{lead.kind === "directory" ? "Plusieurs logements à consulter" : "Informations à vérifier"}</p>
+          <a className={styles.originalLink} href={lead.url} target="_blank" rel="noopener noreferrer">
+            Explorer les offres <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
+        </article>)}</div>
+      </section>}
     </section>}
     {compare.length > 0 && <section className="module-card" aria-labelledby="housing-compare-title">
       <h2 id="housing-compare-title">Comparer les logements ({compare.length}/3)</h2>
       <div className={styles.table}><table>
         <thead><tr><th scope="col">Critère</th>{compare.map((item) => <th key={item.url} scope="col">
-          {item.title} <button type="button" onClick={() => setCompare((old) => old.filter(({ url }) => url !== item.url))}>Retirer</button>
+          {item.title} <button type="button" onClick={() => setCompare((old) => old.filter((listing) => !sameListing(listing, item)))}>Retirer</button>
         </th>)}</tr></thead>
         <tbody>{listingFacts(compare[0]).map(([name], index) => <tr key={name}><th scope="row">{name}</th>
           {compare.map((item) => <td key={item.url}>{listingFacts(item)[index][1]}</td>)}</tr>)}</tbody>

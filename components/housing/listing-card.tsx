@@ -3,7 +3,7 @@
 import { ArrowUpRight, Heart, House, MapPin, Ruler, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import Image from "next/image";
-import type { Listing } from "../../lib/housing/contract";
+import type { Listing, ListingPhoto } from "../../lib/housing/contract";
 import styles from "./housing.module.css";
 
 const unknown = "Non renseigné";
@@ -29,19 +29,19 @@ export function listingFacts(listing: Listing): [string, string][] {
   ];
 }
 
-function Photo({ listing }: { listing: Listing }) {
-  const photo = listing.photo;
+function Photo({ photo, alt = "" }: { photo?: ListingPhoto; alt?: string }) {
   const [failed, setFailed] = useState(false);
   let safe = false;
-  if (photo?.url && photo.width > 0 && photo.height > 0) {
+  if (photo?.url) {
     try {
       const url = new URL(photo.url);
-      safe = url.protocol === "https:" && !url.username && !url.password;
+      safe = url.protocol === "https:" && !url.username && !url.password && !url.port;
     } catch { /* Fall back to the housing illustration. */ }
   }
   return <div className={styles.photo}>
-    {photo && safe && !failed ? <Image src={photo.url} width={photo.width} height={photo.height} alt=""
-      unoptimized loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    {photo && safe && !failed ? <Image src={photo.url} fill alt={alt}
+      unoptimized sizes="(max-width: 620px) 90vw, (max-width: 1050px) 45vw, 30vw"
+      loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       : <div className={styles.illustration}><span aria-hidden="true"><House size={60} strokeWidth={1.6} /></span>
         <small>Illustration</small></div>}
   </div>;
@@ -73,7 +73,7 @@ export function ListingCard({ listing, position, favorite, compared, quality, ex
       </div>
       <div className={styles.front} data-layer="photo">
         <div className={styles.photoFrame}>
-          <Photo key={listing.photo?.url} listing={listing} />
+          <Photo key={listing.photo?.url} photo={listing.photo} alt={listing.photo ? "Photo du logement" : ""} />
           <span className={styles.price}>{listing.price === undefined ? "Prix non renseigné" :
             <>{listing.price.toLocaleString("fr-FR")} €<small>/ mois</small></>}</span>
           <button type="button" className={styles.heart} aria-pressed={favorite}
@@ -99,6 +99,10 @@ export function ListingCard({ listing, position, favorite, compared, quality, ex
         <form method="dialog"><button type="submit" autoFocus aria-label="Fermer les détails"><X size={21} aria-hidden="true" /></button></form>
       </div>
       <h3 id={id + "-detail"}>{listing.title}</h3>
+      {listing.photos && listing.photos.length > 1 && <details><summary>Photos du logement ({listing.photos.length})</summary>
+        <div className={styles.propertyPhotos}>{listing.photos.map((photo, index) =>
+          <Photo key={photo.url} photo={photo} alt={"Photo " + (index + 1) + " du logement"} />)}</div>
+      </details>}
       <dl>{listingFacts(listing).map(([name, value]) => <div key={name} className={styles.fact}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       <details><summary>Pourquoi cette offre ?</summary><p>{explanation}</p></details>
       <p className={styles.quality}>{quality}</p>
