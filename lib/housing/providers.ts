@@ -7,7 +7,7 @@ import { housingLeads, immojeuneDirectoryLinks, immojeuneReference, outsideArea,
 import { propertyPhotos, readImmojeuneListing } from "./immojeune";
 
 export class HousingError extends Error {
-  constructor(message: string, readonly status = 502) { super(message); }
+  constructor(message: string, readonly status = 502, readonly upstreamStatus?: number) { super(message); }
 }
 
 async function requestJson(url: string, provider: string, init: RequestInit) {
@@ -15,7 +15,9 @@ async function requestJson(url: string, provider: string, init: RequestInit) {
     const response = await fetch(url, { ...init, cache: "no-store", redirect: "error" });
     if (!response.ok) {
       await response.body?.cancel();
-      if ([401, 403].includes(response.status)) throw new HousingError("Accès " + provider + " refusé. Vérifie la configuration côté serveur.", 503);
+      if ([401, 403].includes(response.status)) {
+        throw new HousingError("Accès " + provider + " refusé (HTTP " + response.status + "). Vérifie la configuration côté serveur.", 503, response.status);
+      }
       if ([429, 432, 433].includes(response.status)) throw new HousingError("Quota " + provider + " atteint. Réessaie plus tard.", 429);
       throw new HousingError(provider + " est momentanément indisponible.", 502);
     }
@@ -150,11 +152,22 @@ async function discoverDirectory(batch: IndexedCandidate[], criteria: Criteria, 
 
 const tavily: HousingProvider = {
   async search(criteria) {
-    const key = process.env.TAVILY_API_KEY?.trim() || process.env.TAVILY_API_CAPPYCAP?.trim();
+    const primary = process.env.TAVILY_API_KEY?.trim();
+    const legacy = process.env.TAVILY_API_CAPPYCAP?.trim();
+    const key = primary || legacy;
     if (!key) throw new HousingError("La recherche nécessite TAVILY_API_KEY côté serveur.", 503);
-    const headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+    let headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
     const signal = AbortSignal.timeout(26_000);
-    let batch = await discoverWithTavily(criteria, headers, signal);
+    let batch;
+    try {
+      batch = await discoverWithTavily(criteria, headers, signal);
+    } catch (error) {
+      // Retry only when the primary credential is invalid and a distinct
+      // credential for this same service is already configured.
+      if (!(error instanceof HousingError) || error.upstreamStatus !== 401 || !legacy || legacy === key) throw error;
+      headers = { ...headers, Authorization: "Bearer " + legacy };
+      batch = await discoverWithTavily(criteria, headers, signal);
+    }
     if (!batch.some(({ candidate }) => candidate.detailId)) {
       try {
         const links = await discoverDirectory(batch, criteria, headers, signal);
