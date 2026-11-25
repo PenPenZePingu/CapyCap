@@ -1,6 +1,8 @@
 import "server-only";
 import { isRecord } from "../cappy-chat/contract";
-import { choices, fields, readIntent, type Coordinates, type Criteria, type Lead, type Listing, type SearchResults } from "./contract";
+import { choices, fields, roomOptions, readIntent, type Coordinates, type Criteria, type Lead, type Listing, type SearchResults } from "./contract";
+
+import { accessOptions, equipmentOptions, fold, splitOptions } from "./suggestions";
 
 export class HousingError extends Error {
   constructor(message: string, readonly status = 502) { super(message); }
@@ -73,11 +75,25 @@ function readPapListing(lead: Lead, value: Record<string, unknown>, retrieved: s
   const furnished = /^location non meublée\b|^location vide\b/i.test(headline) ? "Non meublé" :
     /^location meublée\b/i.test(headline) ? "Meublé" : undefined;
   const deposit = /dépôt de garantie\s*[:–-]?\s*(\d{1,3}(?:[ .]\d{3})+|\d{1,6})(?:,(\d{2}))?\s*€/i.exec(content);
-  const rooms = /(?:^|[\s•])(\d{1,2})\s*pièces?\b/i.exec(content);
+  const rooms = /\b(\d{1,2})\s*pièces?\b/i.exec(headline) ??
+    /(?:^|[\n.!?•]\s*)(\d{1,2})\s*pièces?\b/i.exec(content);
+  const explicitRooms = /(?:^|[\n.!?]\s*)Pièces\s*:\s*(\d{1,2})\b/i.exec(content);
+  const bedrooms = /(?:^|[\s•])(\d{1,2})\s*chambres?\b/i.exec(content);
+  const facts = (label: string, options: readonly string[]) => {
+    const line = new RegExp("(?:^|[\\n.!?]\\s*)" + label + "\\s*:\\s*([^\\n.!?]+)", "i").exec(content)?.[1];
+    if (!line) return undefined;
+    const parts = splitOptions(line).map(fold);
+    const known = options.filter((option) => parts.includes(fold(option)));
+    return known.length ? known : undefined;
+  };
   const city = /^([\p{L}][\p{L} ’'–-]*?)(?:\s+\d{1,2}(?:e|er|ème))?\s*\((\d{5})\)$/iu.exec(location)?.[1].trim();
-  return { ...lead, title, retrieved, location, city, country: city ? "France" : undefined,
+  const district = /\b(?:Paris|Lyon|Marseille) (\d{1,2}(?:er|e|ème))\b/i.exec(location)?.[1].toLowerCase();
+  const neighborhood = /(?:^|[\n.!?]\s*)Quartier\s*:\s*([\p{L} ’'–-]{2,65})(?=$|[\n.;])/iu.exec(content)?.[1].trim();
+  return { ...lead, title, retrieved, location, city, country: city ? "France" : undefined, district, neighborhood,
+    bedrooms: bedrooms ? Number(bedrooms[1]) : undefined,
+    equipment: facts("Équipements", equipmentOptions), accessibility: facts("Accessibilité", accessOptions),
     deposit: deposit ? Number(deposit[1].replace(/[ .]/g, "") + "." + (deposit[2] ?? "0")) : undefined,
-    rooms: rooms ? Number(rooms[1]) : undefined,
+    rooms: rooms || explicitRooms ? Number((rooms ?? explicitRooms)?.[1]) : undefined,
     surface: Number(surfaceMatch[1].replace(",", ".")), price: amount || undefined, charges, type, furnished };
 }
 
@@ -87,10 +103,10 @@ export interface HousingProvider {
 
 function searchQuery(criteria: Criteria) {
   const { city, country, district, neighborhood, area, type, furnished, budget, charges,
-    deposit, surface, rooms, equipment, accessibility, moveIn, duration } = criteria;
+    deposit, surface, rooms, exactRooms, equipment, accessibility, moveIn, duration, available, verifiedAccess } = criteria;
   return ["annonce location logement étudiant", city, district, neighborhood, area, country, type, furnished,
     budget && "loyer maximum " + budget + " €", charges, deposit && "dépôt maximum " + deposit + " €",
-    surface && surface + " m² minimum", rooms && rooms + " pièces", equipment, accessibility,
+    surface && surface + " m² minimum", rooms && rooms + " pièces", exactRooms && roomOptions[exactRooms as keyof typeof roomOptions], equipment, accessibility, available && "disponibilité confirmée", verifiedAccess && "accessibilité documentée",
     moveIn && "emménagement " + moveIn, duration && duration + " mois"].filter(Boolean).join(" ").slice(0, 400);
 }
 
@@ -130,6 +146,7 @@ const tavily: HousingProvider = {
       try {
         const page = await fetch(lead.url, { method: "HEAD", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(3500) });
         if (page.ok && page.headers.get("content-type")?.includes("text/html")) {
+          if (address) listing.address = address;
           if (address && index < 3) {
             try { listing.coordinates = await geocodeHousingReference(address, AbortSignal.timeout(3500)); }
             catch { /* Keep the sourced listing without a marker. */ }
@@ -174,13 +191,14 @@ export async function interpretHousing(question: string, criteria: Criteria, sig
       messages: [
         { role: "system", content: [
           "Parse une commande de recherche logement. Réponds uniquement avec un JSON {action,patch,positions}.",
-          "action vaut search, explain, save, locate ou help. Utilise locate si l’utilisateur demande d’utiliser sa position actuelle. patch est un objet des seuls critères explicitement modifiés; valeurs chaînes. Une suppression explicite utilise la chaîne vide.",
+          "action vaut search, filter, explain, save, locate ou help. Utilise filter pour affiner des résultats existants (budget, surface, mobilier, quartier, arrondissement, équipements, accessibilité, disponibilité, pièces exactes) sans nouvelle recherche explicite. Utilise search pour une nouvelle recherche ou un changement de ville, de pays ou de zone. Utilise locate si l’utilisateur demande d’utiliser sa position actuelle. patch est un objet des seuls critères explicitement modifiés; valeurs chaînes. Une suppression explicite utilise la chaîne vide.",
           "Ne déduis pas de critère absent. Tous types signifie effacer type. Un prix sans mention de charges ne change pas charges. positions contient les numéros des résultats visibles (1 à 15).",
-          "Exemples: Passe à 850 € → {\"action\":\"search\",\"patch\":{\"budget\":\"850\"},\"positions\":[]}. Garde les trois premières → {\"action\":\"save\",\"patch\":{},\"positions\":[1,2,3]}.",
-          "Les dates utilisent YYYY-MM-DD, ou YYYY-MM lorsqu’un mois seul est donné. Sans année, prends la prochaine occurrence du mois, en incluant le mois courant.",
+          "Exemples: Passe à 850 € → {\"action\":\"filter\",\"patch\":{\"budget\":\"850\"},\"positions\":[]}. Garde les trois premières → {\"action\":\"save\",\"patch\":{},\"positions\":[1,2,3]}.",
+          "Pour un ordre comme « uniquement des trois pièces », utilise exactRooms égal à 3 (chaîne) et non rooms, lequel exprime un minimum. Pour equipment et accessibility, renvoie des libellés séparés par des virgules. Les dates utilisent YYYY-MM-DD, ou YYYY-MM lorsqu’un mois seul est donné. Sans année, prends la prochaine occurrence du mois, en incluant le mois courant.",
           "Clés possibles: " + JSON.stringify(fields), "Valeurs autorisées: " + JSON.stringify(choices),
           "preferred contient les clés des seuls critères flexibles, séparées par des virgules, si l’utilisateur change explicitement cette liste.",
           "Date du jour: " + new Date().toISOString().slice(0, 10),
+          "Équipements et accessibilité canoniques: " + JSON.stringify([equipmentOptions, accessOptions]),
         ].join("\n") },
         { role: "user", content: JSON.stringify({ criteria: context, question }) },
       ] }),

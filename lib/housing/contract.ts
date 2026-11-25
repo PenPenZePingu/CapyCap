@@ -1,8 +1,15 @@
+import { fold, splitOptions } from "./suggestions";
+
+export const roomOptions = { studio: "Studio", "1": "1 pièce", "2": "2 pièces", "3": "3 pièces", "4+": "4+ pièces" } as const;
+
 export const choices = {
   type: ["Studio", "T1", "T2", "Appartement", "Colocation", "Chambre chez l’habitant", "Résidence étudiante"],
   furnished: ["Meublé", "Non meublé"],
   charges: ["Charges comprises", "Hors charges"],
   anchor: ["Ma position actuelle", "Mon université ou une adresse"],
+  exactRooms: ["studio", "1", "2", "3", "4+"],
+  available: ["true"],
+  verifiedAccess: ["true"],
 } as const;
 
 export const fields = {
@@ -10,7 +17,8 @@ export const fields = {
   area: "Zone géographique", anchor: "Point de référence", reference: "Campus ou adresse",
   radius: "Rayon maximal (km)", budget: "Loyer mensuel maximal (€)", charges: "Base du loyer",
   deposit: "Dépôt maximal (€)", type: "Type de bien", furnished: "Mobilier", surface: "Surface minimale (m²)",
-  rooms: "Nombre minimal de pièces", equipment: "Équipements souhaités", accessibility: "Accessibilité",
+  rooms: "Nombre minimal de pièces", exactRooms: "Nombre exact de pièces",
+  available: "Disponibilité confirmée", verifiedAccess: "Accessibilité documentée", equipment: "Équipements souhaités", accessibility: "Accessibilité",
   moveIn: "Date d’emménagement", duration: "Durée (mois)", commute: "Trajet maximal (min)",
   preferred: "Critères flexibles",
 } as const;
@@ -27,7 +35,7 @@ export function readCriteria(input: unknown): Criteria | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const criteria: Criteria = {};
   for (const [key, value] of Object.entries(input)) {
-    if (!Object.hasOwn(fields, key) || typeof value !== "string" || value.length > 160 || /[\u0000-\u001f]/.test(value)) return null;
+    if (!Object.hasOwn(fields, key) || typeof value !== "string" || value.length > (key === "equipment" || key === "accessibility" ? 300 : 160) || /[\u0000-\u001f]/.test(value)) return null;
     const field = key as Field;
     const normalized = value.trim();
     if (!normalized) continue;
@@ -54,15 +62,24 @@ export type Listing = {
   coordinates?: Coordinates;
   deposit?: number;
   rooms?: number;
+  bedrooms?: number;
+  district?: string;
+  neighborhood?: string;
+  address?: string;
+  equipment?: string[];
+  accessibility?: string[];
+  available?: boolean;
+  // Only providers with display rights may supply a photo of this listing.
+  photo?: { url: string; width: number; height: number };
 };
 export type Lead = { url: string; title: string; source: string };
 export type SearchResults = { listings: Listing[]; leads: Lead[] };
-export type Intent = { action: "search" | "explain" | "save" | "locate" | "help"; patch: Criteria; positions: number[] };
+export type Intent = { action: "search" | "filter" | "explain" | "save" | "locate" | "help"; patch: Criteria; positions: number[] };
 
 export function readIntent(value: unknown): Intent | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const { action, patch, positions, ...extra } = value as Record<string, unknown>;
-  if (Object.keys(extra).length || (action !== "search" && action !== "explain" && action !== "save" && action !== "locate" && action !== "help")) return null;
+  if (Object.keys(extra).length || (action !== "search" && action !== "filter" && action !== "explain" && action !== "save" && action !== "locate" && action !== "help")) return null;
   const criteria = readCriteria(patch);
   if (!criteria || !Array.isArray(positions) || positions.length > 15 ||
     !positions.every((index) => Number.isInteger(index) && index >= 1 && index <= 15)) return null;
@@ -71,7 +88,7 @@ export function readIntent(value: unknown): Intent | null {
 }
 
 function normalize(text: string) {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+  return fold(text).trim();
 }
 
 export function matchListing(listing: Listing, criteria: Criteria, anchor?: Coordinates) {
@@ -93,10 +110,16 @@ export function matchListing(listing: Listing, criteria: Criteria, anchor?: Coor
   check("city", criteria.city && (contains(criteria.city) || (listing.city && normalize(listing.city) === normalize(criteria.city))) ?
     true : listing.city && criteria.city ? false : undefined);
   const district = criteria.district?.match(/\d{1,2}/)?.[0];
-  check("district", criteria.district && (contains(criteria.district) ||
-    (district && location.includes("750" + district.padStart(2, "0")) && location.includes("paris"))) ? true : undefined);
+  const knownDistrict = listing.district?.match(/\d{1,2}/)?.[0] ??
+    (/paris/.test(location) ? /\b750(0[1-9]|1[0-9]|20)\b/.exec(location)?.[1] : undefined);
+  check("district", knownDistrict && district ? Number(knownDistrict) === Number(district) :
+    criteria.district && (contains(criteria.district) || (listing.district &&
+      normalize(listing.district) === normalize(criteria.district))) ? true : undefined);
   check("country", listing.country && criteria.country ? normalize(listing.country) === normalize(criteria.country) : undefined);
-  for (const field of ["neighborhood", "area"] as const) check(field, criteria[field] && contains(criteria[field]) ? true : undefined);
+  check("neighborhood", criteria.neighborhood && listing.neighborhood ?
+    normalize(listing.neighborhood) === normalize(criteria.neighborhood) :
+    criteria.neighborhood && contains(criteria.neighborhood) ? true : undefined);
+  check("area", criteria.area && contains(criteria.area) ? true : undefined);
   check("type", listing.type ? listing.type === criteria.type || (criteria.type === "Appartement" && ["Studio", "T1", "T2"].includes(listing.type)) : undefined);
   check("furnished", listing.furnished ? listing.furnished === criteria.furnished : undefined);
   check("charges", listing.charges ? listing.charges === criteria.charges : undefined);
@@ -106,11 +129,37 @@ export function matchListing(listing: Listing, criteria: Criteria, anchor?: Coor
   check("radius", distance === undefined || (margin && Math.abs(distance - radius) <= margin) ? undefined : distance <= radius);
   check("deposit", listing.deposit === undefined ? undefined : listing.deposit <= Number(criteria.deposit));
   check("rooms", listing.rooms === undefined ? undefined : listing.rooms >= Number(criteria.rooms));
-  for (const field of ["equipment", "accessibility", "moveIn", "duration", "commute"] as const) check(field, undefined);
+  check("exactRooms", criteria.exactRooms === "studio" ? (listing.type ? listing.type === "Studio" : undefined) :
+    listing.rooms === undefined ? undefined : criteria.exactRooms === "4+" ? listing.rooms >= 4 : listing.rooms === Number(criteria.exactRooms));
+  check("available", listing.available);
+  check("verifiedAccess", listing.accessibility?.length ? true : undefined);
+  for (const field of ["equipment", "accessibility"] as const) {
+    check(field, splitOptions(criteria[field]).every((item) => listing[field]?.some((option) =>
+      normalize(option) === normalize(item))) ? true : undefined);
+  }
+  for (const field of ["moveIn", "duration", "commute"] as const) check(field, undefined);
   const rejected = checks.some((item) => !item.flexible && item.result === "no");
   const unknown = checks.some((item) => item.result === "unknown");
   const mandatoryMatched = checks.filter((item) => !item.flexible && item.result === "yes").length;
   const preferredMatched = checks.filter((item) => item.flexible && item.result === "yes").length;
   const score = mandatoryMatched * (optionalFields.length + 1) + preferredMatched;
   return { checks, rejected, unknown, score };
+}
+
+export const localFields = ["exactRooms", "budget", "surface", "furnished", "district", "neighborhood",
+  "equipment", "accessibility", "available", "verifiedAccess"] as const;
+
+export function refineListings(listings: Listing[], criteria: Criteria, local: Criteria, anchor?: Coordinates) {
+  // An unapplied or unparseable numeric input doesn't suppress the results.
+  const strict = Object.fromEntries(localFields.filter((field) => local[field] && readCriteria({ [field]: local[field] }))
+    .map((field) => [field, local[field]])) as Criteria;
+  const effective = { ...criteria, ...strict };
+  if (strict.district && local.neighborhood === "" && strict.district !== criteria.district) delete effective.neighborhood;
+  if (strict.budget && criteria.charges) strict.charges = criteria.charges;
+  return listings.flatMap((item) => {
+    const strictMatch = matchListing(item, strict, anchor);
+    if (strictMatch.checks.some(({ result }) => result !== "yes")) return [];
+    const match = matchListing(item, effective, anchor);
+    return match.rejected ? [] : [{ item, match }];
+  });
 }
