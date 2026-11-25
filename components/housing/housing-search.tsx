@@ -101,10 +101,10 @@ function HousingField({ field, value, onChange }: { field: Field; value: string;
   const options = choices[field as keyof typeof choices];
   const name = useId();
   return <label><span id={name}>{fields[field]}</span>
-    {options ? <select aria-labelledby={name} value={value} onChange={(event) => onChange(event.target.value)}>
+    {options ? <select name={field} aria-labelledby={name} value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{field === "type" ? "Tous types" : "Sans préférence"}</option>
       {options.filter((item) => item !== "Ma position actuelle" || value === item).map((item) => <option key={item}>{item}</option>)}
-    </select> : <input aria-labelledby={name} value={value} maxLength={160} onChange={(event) => onChange(event.target.value)}
+    </select> : <input name={field} aria-labelledby={name} value={value} maxLength={160} onChange={(event) => onChange(event.target.value)}
       type={field === "moveIn" ? (value.length === 7 ? "month" : "date") : numbers.includes(field) ? "number" : "text"}
       min={field === "deposit" ? 0 : numbers.includes(field) ? 1 : undefined}
       max={field === "radius" ? 500 : undefined}
@@ -355,12 +355,12 @@ export function HousingSearch() {
             </div>
           </fieldset>
           {consent && <div className={styles.note} role="group" aria-label="Autorisation de localisation">
-            <p>Veux-tu que j’utilise ta localisation approximative pour chercher des logements près de toi ? CapyCap arrondit ta position dans le navigateur et la transmet à l’IGN pour trouver ta commune en France. Quand tu lances la recherche, Tavily reçoit cette commune. Tu peux aussi saisir une ville.</p>
+            <p>Veux-tu que j’utilise ta localisation approximative pour chercher des logements près de toi ? CapyCap arrondit ta position dans le navigateur et la transmet à l’IGN pour trouver ta commune en France. Tavily reçoit le nom de la commune quand tu recherches. Groq le reçoit si tu utilises le chat. Tu peux aussi saisir une ville.</p>
             <div className={styles.row}>
               <button type="button" onClick={locate}>Autoriser ma localisation</button>
               <button type="button" onClick={() => {
                 setConsent(false);
-                form.current?.querySelectorAll("input")[1]?.focus();
+                form.current?.querySelector<HTMLInputElement>('input[name="city"]')?.focus();
               }}>Non merci, saisir une ville</button>
             </div>
           </div>}
