@@ -55,7 +55,9 @@ export function readCriteria(input: unknown): Criteria | null {
 }
 
 export type Coordinates = { lat: number; lon: number };
+export type ListingPhoto = { url: string; width?: number; height?: number; };
 export type Listing = {
+  id?: string;
   url: string; title: string; source: string; retrieved: string; location: string;
   price?: number; charges?: string; surface?: number; type?: string; furnished?: string;
   city?: string; country?: string;
@@ -70,9 +72,13 @@ export type Listing = {
   accessibility?: string[];
   available?: boolean;
   // Only providers with display rights may supply a photo of this listing.
-  photo?: { url: string; width: number; height: number };
+  photo?: ListingPhoto;
+  photos?: ListingPhoto[];
 };
-export type Lead = { url: string; title: string; source: string };
+export type Lead = {
+  url: string; title: string; source: string;
+  kind: "directory" | "unverified"; location?: string;
+};
 export type SearchResults = { listings: Listing[]; leads: Lead[] };
 export type Intent = { action: "search" | "filter" | "explain" | "save" | "locate" | "help"; patch: Criteria; positions: number[] };
 
@@ -85,6 +91,10 @@ export function readIntent(value: unknown): Intent | null {
     !positions.every((index) => Number.isInteger(index) && index >= 1 && index <= 15)) return null;
   // Preserve explicit resets in the patch.
   return { action, patch: patch as Criteria, positions: [...new Set(positions)] };
+}
+
+export function placeKey(text: string) {
+  return fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 function normalize(text: string) {
@@ -107,8 +117,8 @@ export function matchListing(listing: Listing, criteria: Criteria, anchor?: Coor
   const location = normalize(listing.location);
   const tokens = (text: string) => " " + normalize(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
   const contains = (part: string) => tokens(location).includes(tokens(part));
-  check("city", criteria.city && (contains(criteria.city) || (listing.city && normalize(listing.city) === normalize(criteria.city))) ?
-    true : listing.city && criteria.city ? false : undefined);
+  check("city", criteria.city && listing.city ? placeKey(listing.city) === placeKey(criteria.city) :
+    criteria.city && contains(criteria.city) ? true : undefined);
   const district = criteria.district?.match(/\d{1,2}/)?.[0];
   const knownDistrict = listing.district?.match(/\d{1,2}/)?.[0] ??
     (/paris/.test(location) ? /\b750(0[1-9]|1[0-9]|20)\b/.exec(location)?.[1] : undefined);
