@@ -16,6 +16,10 @@
   min-width: 0;
   padding: clamp(16px, 2.6vw, 24px);
   scroll-margin-top: 16px;
+  border: 1px solid var(--world-stroke, var(--line));
+  border-radius: 25px 37px 25px 31px;
+  background: var(--world-sheet, var(--paper));
+  box-shadow: var(--world-frame, var(--capy-shadow));
 }
 
 .panel h2 {

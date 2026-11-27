@@ -1,5 +1,5 @@
 import { AnimatedLink as Link } from "../components/animated-link";
-import { ArrowRight, FolderOpen, Heart, MessagesSquare, Ticket } from "lucide-react";
+import { ArrowDown, BriefcaseBusiness, Compass, FolderOpen, Heart, House, Ticket } from "lucide-react";
 import { AssistantSearch } from "../components/assistant-search";
 import { botanicalArtwork, BotanicalArtwork } from "../components/botanical-artwork";
 import { CapyHero } from "../components/capy-hero";
@@ -14,30 +14,34 @@ import { sections } from "../lib/sections";
 
 export default function DashboardPage() {
   return (
-    <>
+    <div className="painted-world" data-world="accueil">
       <CapyHero page="home" scene="accueil" accent="lime" id="dashboard-title" first="Trouve" second="ton cap."
-        kicker="Ton espace étudiant"
-        description="Logement, stages, projets. Cappy t’aide à trouver les bonnes opportunités et à organiser la suite."
-        sceneAction={<HomeCappy />}>
-        <a href="#parcours" className="sticker-button launch-button">Explorer les rubriques <ArrowRight size={18} aria-hidden="true" /></a>
+        kicker="Le jardin des possibles"
+        description="Un logement, un stage ou un nouveau départ. Choisis ton prochain pas, Cappy t’accompagne."
+        sceneAction={<HomeCappy />}
+        portals={<nav className="scene-portals" aria-label="Accès rapides">
+          <StickerCard href="/rubriques/logement" accent="yellow" title="Logement" icon={<House size={24} />} />
+          <StickerCard href="/rubriques/emploi" accent="lavender" title="Stages et emplois" icon={<BriefcaseBusiness size={24} />} />
+          <StickerCard href="/#rappels" accent="pink" title="Favoris et rappels" icon={<Heart size={23} />} />
+          <StickerCard href="/rubriques/mobilite" accent="lavender" title="Mobilité" icon={<Compass size={23} />} />
+        </nav>}>
+        <a href="#parcours" className="sticker-button launch-button">Explorer les rubriques <ArrowDown size={18} aria-hidden="true" /></a>
       </CapyHero>
       <MarqueeBanner />
 
-      <nav className="sticker-grid" aria-label="Accès rapides">
-        <StickerCard href="/#projets" accent="lavender" title="Mes projets" icon={<FolderOpen size={22} />} />
-        <StickerCard href="/#opportunites" accent="yellow" title="Les bons plans" icon={<Ticket size={22} />} />
-        <StickerCard href="/#rappels" accent="pink" title="Favoris et rappels" icon={<Heart size={22} />} />
-        <StickerCard href="/#assistant" accent="lavender" title="Discuter avec Cappy" icon={<MessagesSquare size={22} />} />
-      </nav>
-
-      <PersonalReminders />
-      <DashboardProjects />
-      <AssistantSearch />
+      <div className="world-content">
+        <PersonalReminders />
+        <DashboardProjects />
+        <AssistantSearch />
+      </div>
 
       <section id="parcours" className="parcours" aria-labelledby="tools-title">
         <div className="editorial-heading">
           <h2 id="tools-title">Choisis ton cap.</h2>
-          <p>Neuf parcours pour tes projets étudiants.</p>
+          <nav aria-label="Raccourcis du jardin" className="garden-links">
+            <Link href="/#projets"><FolderOpen size={17} aria-hidden="true" /> Mes projets</Link>
+            <Link href="/#opportunites"><Ticket size={17} aria-hidden="true" /> Les bons plans</Link>
+          </nav>
         </div>
         <div className="poster-grid">
           {sections.map((section) => {
@@ -60,6 +64,6 @@ export default function DashboardPage() {
         </div>
       </section>
       <p className="home-signature">Trouve ton cap, on s’occupe du reste.</p>
-    </>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Clock3, FlaskConical } from "lucide-react";
+import { ArrowDown, ArrowLeft, Clock3, FlaskConical } from "lucide-react";
 import { AnimatedLink } from "../../../components/animated-link";
 import { CapyHero } from "../../../components/capy-hero";
 import { CareerWorkspace } from "../../../components/career/career-workspace";
@@ -42,19 +42,24 @@ export default async function SectionPage({ params }: SectionPageProps) {
   const headline = career
     ? rubrique === "candidatures" ? { first: "CV et", second: "candidatures" } : { first: "Stages", second: "et emplois" }
     : moduleHeadlines[section.slug] ?? { first: "Ton cap", second: section.title };
+  const activeWorld = rubrique === "logement" || career;
 
   return (
-    <div className="module-page">
-      <AnimatedLink className="return-link" href="/">Retour au tableau de bord</AnimatedLink>
+    <div className="module-page painted-world" data-world={rubrique}>
       <CapyHero page={career ? "career" : "module"} scene={rubrique} accent={career ? "orange" : accent}
         id="section-title" {...headline}
         accessibleTitle={section.title + " — " + headline.first + " " + headline.second}
         kicker={career ? "Carrière" : section.title}
         description={section.detail}
         role={role} ornament={<Icon size={37} strokeWidth={2.2} />}>
-        {rubrique !== "logement" && !career && <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>}
+        {activeWorld ? <a href="#espace-rubrique" className="sticker-button launch-button">
+          {rubrique === "logement" ? "Chercher un logement" : rubrique === "candidatures" ? "Ouvrir mes documents" : "Explorer les offres"}
+          <ArrowDown size={17} aria-hidden="true" />
+        </a> : <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>}
+        <AnimatedLink className="scene-return" href="/" aria-label="Retour au tableau de bord"><ArrowLeft size={19} aria-hidden="true" /></AnimatedLink>
       </CapyHero>
 
+      <div id="espace-rubrique" className="world-content">
       {rubrique === "logement" ? <HousingSearch /> : career ?
         <Suspense fallback={<p>Chargement de l’espace carrière…</p>}><CareerWorkspace initial={rubrique === "candidatures" ? "documents" : "explorer"} /></Suspense> :
         <div className="module-grid">
@@ -70,6 +75,7 @@ export default async function SectionPage({ params }: SectionPageProps) {
           <p>{section.example.detail}</p>
         </section>
       </div>}
+      </div>
     </div>
   );
 }

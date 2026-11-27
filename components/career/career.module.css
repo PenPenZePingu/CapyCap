@@ -16,7 +16,9 @@
 .root .action { text-decoration: none; }
 .root label, .reminders label { display: grid; min-width: 0; gap: .22rem; font-weight: 730; }
 .root :is(input:not([type="checkbox"]),textarea,select), .reminders :is(input:not([type="checkbox"]),textarea,select) {
-  width: 100%; min-height: 2.75rem; padding: .45rem .6rem; border: var(--capy-outline); border-radius: .72rem; background: var(--paper); font-weight: 550;
+  width: 100%; min-height: 2.75rem; padding: .45rem .6rem; border: 1px solid var(--world-stroke, var(--line));
+  border-radius: .9rem 1.05rem .9rem 1.1rem; background: var(--world-field, var(--paper)); font-weight: 600;
+  box-shadow: inset 0 2px 4px #69402b13, 0 1px 0 #fff5d9;
 }
 .root textarea { min-height: 4rem; resize: vertical; }
 .root fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
@@ -26,9 +28,12 @@
 .root .check, .reminders .check { display: inline-flex; gap: .45rem; align-items: center; min-height: 2.75rem; line-height: 1.12; }
 .check input { width: 1.12rem; height: 1.12rem; flex: none; accent-color: var(--capy-night); }
 .row, .pills, .header, .tabs { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: .55rem; }
-.tabs { gap: .6rem; padding: .42rem; border: var(--capy-outline); border-radius: 19px; background: var(--paper); }
+.tabs {
+  gap: .4rem; padding: .46rem; border: 1px solid #e3bf95; border-radius: 23px 29px 25px 28px;
+  background: linear-gradient(150deg,#faead7,#eaccaf); box-shadow: var(--world-frame, var(--capy-shadow));
+}
 .tabs button { border-color: transparent; border-radius: 999px; background: transparent; font-size: .95rem; }
-.tabs button[aria-pressed="true"] { background: var(--lavender); color: var(--plum-dark); }
+.tabs button[aria-pressed="true"] { background: #7743a1; color: #fff6e5; box-shadow: inset 0 1px 0 #ebddf494; }
 .header { gap: .85rem; }
 .pills > span {
   display: inline-flex; gap: .28rem; align-items: center; padding: .3rem .53rem;
@@ -42,10 +47,10 @@
 .grid { grid-template-columns: repeat(auto-fit,minmax(min(100%, 15rem),1fr)); }
 .gallery { grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(.75rem,2vw,1.45rem); }
 .panel, .chat, .watch, .reminders {
-  border: var(--capy-outline); border-radius: clamp(1rem, 2.7vw, 2rem);
-  padding: clamp(.9rem, 2.8vw, 1.9rem); background: var(--paper); box-shadow: var(--capy-shadow);
+  border: 1px solid var(--world-stroke, var(--line)); border-radius: 19px 31px 24px 34px;
+  padding: clamp(.9rem, 2.8vw, 1.9rem); background: var(--world-sheet, var(--paper)); box-shadow: var(--world-frame, var(--capy-shadow));
 }
-.chat { background: var(--capy-lavender); }
+.chat { background: radial-gradient(ellipse at 10% 2%,#ffede0,transparent 76%), #e3c1d4; }
 .root .launch {
   background: var(--plum); color: #fff; border-color: var(--plum); min-height: 3.25rem;
   padding: .65rem 1rem; font-size: clamp(1.02rem, 2.2vw, 1.23rem); box-shadow: var(--capy-shadow);
@@ -68,10 +73,10 @@
 .offer { min-width: 0; isolation: isolate; container-type: inline-size; animation: offer-in .28s cubic-bezier(.18,.8,.27,1) both; }
 @keyframes offer-in { from { opacity: 0; translate: 0 6px; } }
 .deck { --travel: clamp(4.5rem,25cqi,6.8rem); position: relative; height: 22rem; overflow: clip; }
-.front, .back { position: absolute; inset: 4px 7px 7px calc(5px + var(--travel)); border: var(--capy-outline);
-  border-radius: 1rem; box-shadow: var(--capy-shadow); min-width: 0; }
-.back { background: var(--capy-lavender); }
-.front { z-index: 1; right: 17px; display: grid; grid-template-rows: minmax(5rem,1fr) auto; background: var(--capy-cream);
+.front, .back { position: absolute; inset: 4px 7px 7px calc(5px + var(--travel)); border: 1px solid var(--world-stroke,var(--line));
+  border-radius: 17px 20px 23px 19px; box-shadow: 0 3px 6px #65423470, inset 0 0 0 2px #fff3de; min-width: 0; }
+.back { background: linear-gradient(145deg,#ead2f2,#e5c1b9); }
+.front { z-index: 1; right: 17px; display: grid; grid-template-rows: minmax(5rem,1fr) auto; background: linear-gradient(145deg,#fff5da,#edccac);
   transition: transform .3s cubic-bezier(.22,.82,.28,1); }
 .strip { position: absolute; inset: .6rem .28rem .6rem auto; width: calc(var(--travel) - .1rem); display: grid; gap: .55rem;
   align-content: center; visibility: hidden; font-size: .76rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }

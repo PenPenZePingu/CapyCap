@@ -8,6 +8,7 @@ import { fold } from "../../lib/housing/suggestions";
 import { getHousingFavorites, getWorkspace, homeAnchor, housingKey, housingStatuses as statuses, replaceHousingFavorites,
   subscribeWorkspace, type HousingFavorite as Favorite, type Workspace } from "../../lib/personal/workspace";
 import { CapyMascot } from "../capy-mascot";
+import { PaintedAvatar } from "../botanical-artwork";
 import { Choices, HousingField, SearchButton } from "./housing-fields";
 import { ListingCard, listingFacts } from "./listing-card";
 import styles from "./housing.module.css";
@@ -424,7 +425,7 @@ export function HousingSearch() {
       </section>
       <section className={styles.chatPanel} aria-labelledby="housing-chat-title">
         <div className={styles.panelHeader}>
-          <CapyMascot role="logement" size="xs" />
+          <PaintedAvatar scene="logement" />
           <h2 id="housing-chat-title">Parle logement avec Cappy</h2>
         </div>
         <p>Décris ta recherche, change ton budget ou demande pourquoi une annonce te correspond.</p>

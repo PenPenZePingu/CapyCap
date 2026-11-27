@@ -8,7 +8,7 @@ import { isChecklistProgressQuestion, summarizeProject } from "../lib/cappy-chat
 import { getPlanSnapshot, readPlan } from "../lib/mobility/storage";
 import { sections } from "../lib/sections";
 import { AnimatedLink as Link } from "./animated-link";
-import { CapyMascot } from "./capy-mascot";
+import { ChapterScenery, PaintedAvatar } from "./botanical-artwork";
 
 const suggestions = [
   "Trouver un logement", "Chercher un stage", "Découvrir les aides", "Où en suis-je de ma checklist ?",
@@ -70,23 +70,26 @@ function Reply({ text, source, citations, streaming = false }: {
   streaming?: boolean;
 }) {
   return (
-    <div className="assistant-message" aria-live={streaming ? "off" : undefined} data-source={source}>
-      <strong className="conversation-source">
-        {source === "project" ? "Données du projet" : "Proposition IA · à vérifier"}
-      </strong>
-      <p className="conversation-reply">{text}</p>
-      {citations && (
-        <div className="conversation-citations">
-          <strong>Résultats de recherche Web</strong>
-          {citations.length > 0 ? (
-            <ol>
-              {citations.map(({ title, url }, index) => (
-                <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{index + 1}. {title}</a></li>
-              ))}
-            </ol>
-          ) : <p>Aucune source exploitable pour cette recherche.</p>}
-        </div>
-      )}
+    <div className="assistant-turn">
+      <PaintedAvatar />
+      <div className="assistant-message" aria-live={streaming ? "off" : undefined} data-source={source}>
+        <strong className="conversation-source">
+          {source === "project" ? "Données du projet" : "Proposition IA · à vérifier"}
+        </strong>
+        <p className="conversation-reply">{text}</p>
+        {citations && (
+          <div className="conversation-citations">
+            <strong>Résultats de recherche Web</strong>
+            {citations.length > 0 ? (
+              <ol>
+                {citations.map(({ title, url }, index) => (
+                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{index + 1}. {title}</a></li>
+                ))}
+              </ol>
+            ) : <p>Aucune source exploitable pour cette recherche.</p>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -192,9 +195,10 @@ export function AssistantSearch() {
     : opened && !pending && turns.length === 0 ? "welcome" : "idle";
 
   return (
-    <section id="assistant" className="conversation capy-panel" aria-labelledby="assistant-title">
+    <section id="assistant" className="conversation painted-chapter painted-chat" aria-labelledby="assistant-title">
+      <ChapterScenery scene="candidatures" />
       <div className="conversation-heading">
-        <CapyMascot size="sm" mood={mood} eager={opened || busy} />
+        <span className="conversation-avatar" data-mood={mood}><PaintedAvatar /></span>
         <div>
           <h2 id="assistant-title">Discuter avec Capy</h2>
           <p>IA avec GroqCloud. Confirme les informations administratives auprès de l’organisme compétent.</p>
@@ -204,7 +208,9 @@ export function AssistantSearch() {
         onScroll={({ currentTarget }) => {
           followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 45;
         }}>
-        <p className="assistant-message">Salut, moi c’est Cappy ! Dis-moi ce que tu prépares ou demande-moi où en est ta checklist.</p>
+        <div className="assistant-turn"><PaintedAvatar />
+          <p className="assistant-message">Salut, moi c’est Cappy ! Dis-moi ce que tu prépares ou demande-moi où en est ta checklist.</p>
+        </div>
         {turns.map(({ id, question, reply, source, citations }) => (
           <div className="contents" key={id}>
             <p className="student-message"><span className="sr-only">Toi. </span>{question}</p>
@@ -226,29 +232,31 @@ export function AssistantSearch() {
           </div>
         )}
       </div>
-      {busy && (
-        <div className="conversation-state">
-          <p role="status">{pending.source === "project" ? "Lecture du projet…" : pending.reply ? "Cappy écrit…" : pending.web ? "Cappy prépare la réponse avec recherche Web…" : "Cappy prépare sa réponse…"}</p>
-          <button type="button" className="sticker-button" onClick={() => inflight.current?.abort()}>Arrêter</button>
+      <div className="conversation-controls">
+        {busy && (
+          <div className="conversation-state">
+            <p role="status">{pending.source === "project" ? "Lecture du projet…" : pending.reply ? "Cappy écrit…" : pending.web ? "Cappy prépare la réponse avec recherche Web…" : "Cappy prépare sa réponse…"}</p>
+            <button type="button" className="sticker-button" onClick={() => inflight.current?.abort()}>Arrêter</button>
+          </div>
+        )}
+        {storageWarning && <p role="status">Le stockage du navigateur est indisponible. L’historique reste accessible jusqu’au rechargement.</p>}
+        <div className="prompt-stickers" aria-label="Suggestions de questions">
+          {suggestions.map((suggestion) => (
+            <button key={suggestion} type="button" disabled={busy} onClick={() => { void ask(suggestion); }}>{suggestion}</button>
+          ))}
         </div>
-      )}
-      {storageWarning && <p role="status">Le stockage du navigateur est indisponible. L’historique reste accessible jusqu’au rechargement.</p>}
-      <div className="prompt-stickers" aria-label="Suggestions de questions">
-        {suggestions.map((suggestion) => (
-          <button key={suggestion} type="button" disabled={busy} onClick={() => { void ask(suggestion); }}>{suggestion}</button>
-        ))}
+        <label className="conversation-web">
+          <input type="checkbox" checked={web} disabled={busy} onChange={(event) => setWeb(event.target.checked)} />
+          <span>Rechercher sur le Web <small>Seule la question est envoyée à Tavily.</small></span>
+        </label>
+        <form onSubmit={submit} className="conversation-form" aria-label="Envoyer une question à Cappy">
+          <label className="sr-only" htmlFor="assistant-query">Ta question pour Cappy</label>
+          <input id="assistant-query" type="search" value={query}
+            onChange={(event) => setQuery(event.target.value)} placeholder="Ex. trouver un stage à Lyon"
+            autoComplete="off" maxLength={maxQuestionLength} required />
+          <button type="submit" className="sticker-button sticker-button-ink" disabled={busy || !query.trim()}>Envoyer</button>
+        </form>
       </div>
-      <label className="conversation-web">
-        <input type="checkbox" checked={web} disabled={busy} onChange={(event) => setWeb(event.target.checked)} />
-        <span>Rechercher sur le Web <small>Seule la question est envoyée à Tavily.</small></span>
-      </label>
-      <form onSubmit={submit} className="conversation-form" aria-label="Envoyer une question à Cappy">
-        <label className="sr-only" htmlFor="assistant-query">Ta question pour Cappy</label>
-        <input id="assistant-query" type="search" value={query}
-          onChange={(event) => setQuery(event.target.value)} placeholder="Ex. trouver un stage à Lyon"
-          autoComplete="off" maxLength={maxQuestionLength} required />
-        <button type="submit" className="sticker-button sticker-button-ink" disabled={busy || !query.trim()}>Envoyer</button>
-      </form>
     </section>
   );
 }

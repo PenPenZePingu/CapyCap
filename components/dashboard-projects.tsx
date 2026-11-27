@@ -2,7 +2,7 @@
 
 import { AnimatedLink as Link } from "./animated-link";
 import { BrowserDataTransfer } from "./browser-data-transfer";
-import { BotanicalArtwork } from "./botanical-artwork";
+import { ChapterScenery } from "./botanical-artwork";
 import { ClipboardList, Compass, Ticket } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { getMobilityProgress } from "../lib/mobility/progress";
@@ -18,9 +18,9 @@ export function DashboardProjects() {
     : { destination: null, total: 0, done: 0, pending: [] };
 
   return (
-    <section id="projets" className="dashboard-projects" aria-labelledby="projects-title">
-      <div className="editorial-heading painted-heading" data-scene="projets" data-accent="lavender">
-        <div className="painted-heading-art"><BotanicalArtwork scene="projets" sizes="(max-width: 720px) 80vw, 460px" /></div>
+    <section id="projets" className="dashboard-projects painted-chapter" aria-labelledby="projects-title">
+      <ChapterScenery scene="projets" />
+      <div className="editorial-heading chapter-heading">
         <h2 id="projects-title">Mes projets.</h2>
       </div>
       <div className="activity-grid">

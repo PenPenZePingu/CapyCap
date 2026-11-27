@@ -6,12 +6,12 @@ import { describeDeadline, dueGroup, dueGroups, type Deadline } from "../../lib/
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { dossierHref, favoriteKey, homeAnchor, setFavorite, workspaceErrorEvent } from "../../lib/personal/workspace";
 import { AnimatedLink } from "../animated-link";
-import { BotanicalArtwork } from "../botanical-artwork";
+import { ChapterScenery } from "../botanical-artwork";
 import { TaskRow } from "./applications";
 import styles from "./career.module.css";
 
 function Section({ title, icon, items, empty }: { title: string; icon: ReactNode; items: ReactNode[]; empty: string }) {
-  return <section className={styles.reminderPanel}>
+  return <section className={styles.reminderPanel + " world-note"}>
     <h3 className={styles.row}>{icon}{title}</h3>
     {items.length ? <div className={styles.stack}>{items.slice(0, 3)}{items.length > 3 &&
       <details><summary>Tout voir ({items.length})</summary><div className={styles.stack}>{items.slice(3)}</div></details>}</div> : <p>{empty}</p>}
@@ -50,9 +50,9 @@ export function PersonalReminders() {
     (a.due.time ?? "23:59").localeCompare(b.due.time ?? "23:59"));
   const homes = favorites.flatMap(({ kind, id }) => kind === "housing" && state.homes[id] ?
     [{ id, ...state.homes[id] }] : []);
-  return <section id="rappels" className={styles.reminders} aria-labelledby="cappy-reminder-title">
-    <header className={styles.reminderHeader + " painted-heading"} data-scene="rappels" data-accent="pink">
-      <div className="painted-heading-art"><BotanicalArtwork scene="rappels" sizes="(max-width: 720px) 80vw, 460px" /></div>
+  return <section id="rappels" className={styles.reminders + " painted-chapter"} aria-labelledby="cappy-reminder-title">
+    <ChapterScenery scene="rappels" />
+    <header className={styles.reminderHeader + " chapter-heading"}>
       <div><h2 id="cappy-reminder-title">Cappy te rappelle !</h2><p>Retrouve tes favoris, tes tâches et les prochaines échéances.</p></div>
     </header>
     {error && <p role="alert" className={styles.alert}>Le navigateur n’a pas pu enregistrer cette modification.</p>}
@@ -81,7 +81,7 @@ export function PersonalReminders() {
             <button type="button" aria-label="Retirer ce logement des favoris" onClick={() => setFavorite("housing", id, false)}><Heart size={16} /></button></div>
         </article>)} />
     </div>
-    {doneTasks.length > 0 && <details className={styles.reminderPanel}><summary>Terminées ({doneTasks.length})</summary>
+    {doneTasks.length > 0 && <details className={styles.reminderPanel + " world-note"}><summary>Terminées ({doneTasks.length})</summary>
       <div className={styles.stack}>{doneTasks.map((task) => <TaskRow key={task.id} task={task} compact favorite />)}</div>
     </details>}
   </section>;

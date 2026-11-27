@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CalendarDays, ClipboardList, Compass, FileText, Heart, MessageCircle, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CircleCheck, ClipboardList, Compass, FileText, Heart, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { describeDeadline, dueGroup } from "../lib/career/dates";
@@ -10,7 +10,7 @@ import { getPlanSnapshot, getServerPlanSnapshot, readPlan, subscribeToPlan } fro
 import { useWorkspace } from "../lib/personal/use-workspace";
 import { dossierHref, favoriteKey } from "../lib/personal/workspace";
 import { AnimatedLink } from "./animated-link";
-import { BotanicalArtwork } from "./botanical-artwork";
+import { PaintedAvatar } from "./botanical-artwork";
 
 function CappySummary() {
   const workspace = useWorkspace();
@@ -19,7 +19,9 @@ function CappySummary() {
   const applications = Object.values(workspace.applications);
   const activeApplications = applications.filter(({ status }) => status === "Offre enregistrée" || ongoingCareerStatuses.has(status));
   const activeIds = new Set(activeApplications.map(({ id }) => id));
-  const tasks = Object.values(workspace.tasks).filter(({ done, applicationId }) => !done && activeIds.has(applicationId));
+  const recordedTasks = Object.values(workspace.tasks);
+  const tasks = recordedTasks.filter(({ done, applicationId }) => !done && activeIds.has(applicationId));
+  const lastCompleted = recordedTasks.filter(({ done }) => done).sort((a, b) => b.updated.localeCompare(a.updated))[0];
   const deadlines = [
     ...tasks.filter(({ due }) => due?.date).map(({ title, due, applicationId, id }) =>
       ({ title, due, href: dossierHref(applicationId, "#" + encodeURIComponent(id)) })),
@@ -36,7 +38,7 @@ function CappySummary() {
   const recentDocument = Object.values(workspace.documents).sort((a, b) => b.updated.localeCompare(a.updated))[0];
   const favoritesCount = Object.keys(workspace.favorites).length;
 
-  if (!tasks.length && !progress && !upcoming && !overdue && !recentApplication && !recentDocument && !favoritesCount) {
+  if (!tasks.length && !lastCompleted && !progress && !upcoming && !overdue && !recentApplication && !recentDocument && !favoritesCount) {
     return <p className="cappy-summary-bubble">Bienvenue ! Enregistre une offre, un logement ou un projet pour que je puisse te montrer tes prochaines étapes.</p>;
   }
 
@@ -47,6 +49,8 @@ function CappySummary() {
       <AnimatedLink href={upcoming.href}>{upcoming.title}</AnimatedLink></div></li>}
     {priority && <li><ClipboardList aria-hidden="true" /><div><strong>{tasks.length} {tasks.length === 1 ? "tâche à faire" : "tâches à faire"}</strong>
       <AnimatedLink href={dossierHref(priority.applicationId, "#" + encodeURIComponent(priority.id))}>{priority.title}</AnimatedLink></div></li>}
+    {lastCompleted && <li><CircleCheck aria-hidden="true" /><div><strong>Dernière tâche terminée</strong>
+      <AnimatedLink href={dossierHref(lastCompleted.applicationId, "#" + encodeURIComponent(lastCompleted.id))}>{lastCompleted.title}</AnimatedLink></div></li>}
     {recentApplication && <li><Heart aria-hidden="true" /><div><strong>{recentApplication.status}</strong>
       <AnimatedLink href={dossierHref(recentApplication.id, "#dossier")}>{recentApplication.offer.title}</AnimatedLink></div></li>}
     {recentDocument && <li><FileText aria-hidden="true" /><div><strong>Dernier document mis à jour</strong>
@@ -74,13 +78,13 @@ export function HomeCappy() {
   }}>
     <button ref={trigger} type="button" className="home-cappy-trigger" aria-expanded={open}
       aria-controls={open ? "home-cappy-summary" : undefined} onClick={() => setOpen((current) => !current)}>
-      <span><MessageCircle size={19} aria-hidden="true" /> Parler à Cappy</span>
+      <span><PaintedAvatar /> Parler à Cappy</span>
     </button>
     <AnimatePresence initial={false}>
       {open && <motion.section className="cappy-summary" id="home-cappy-summary" aria-labelledby="home-cappy-title"
         initial={reduced ? false : { opacity: 0, y: 10, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={reduced ? undefined : { opacity: 0, y: 6 }} transition={{ duration: reduced ? 0 : .2 }}>
-        <header><span className="cappy-art-avatar" aria-hidden="true"><BotanicalArtwork scene="accueil" sizes="50px" /></span>
+        <header><PaintedAvatar />
           <h2 id="home-cappy-title">Ton point avec Cappy</h2>
           <button type="button" aria-label="Fermer le point Cappy" onClick={close}><X size={19} aria-hidden="true" /></button>
         </header>

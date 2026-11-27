@@ -24,10 +24,13 @@ export function LiquidPageTransition({ phase, accent }: LiquidPageTransitionProp
       <span className="sr-only" role="status">Changement de rubrique</span>
       <div className="liquid-paint" aria-hidden="true">
         {phase !== "cover" && (
-          <motion.div className="liquid-greeting" initial={{ y: 15, scale: .92, opacity: 0 }}
-            animate={phase === "reveal" ? { y: -8, scale: 1.04, opacity: 0 } : { y: 0, scale: 1, opacity: 1 }}
-            transition={{ duration: .23, ease: "easeOut" }}>
-            <div className="liquid-cappy"><BotanicalArtwork scene="accueil" sizes="260px" /></div>
+          <motion.div className="liquid-greeting" initial={{ y: 30, rotate: -7, scale: .78, opacity: 0 }}
+            animate={phase === "reveal" ? { y: -12, rotate: 4, scale: 1.06, opacity: 0 } : { y: 0, rotate: 0, scale: 1, opacity: 1 }}
+            transition={{ duration: .31, ease: [.2, .74, .33, 1] }}>
+            <div className="liquid-portrait">
+              <span className="liquid-orbit" /><span className="liquid-orbit" /><span className="liquid-orbit" />
+              <div className="liquid-cappy"><BotanicalArtwork scene="accueil" sizes="310px" /></div>
+            </div>
             <span className="liquid-name">CAPPY</span>
           </motion.div>
         )}

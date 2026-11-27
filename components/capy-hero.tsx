@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CapyMood, CapyRole } from "../lib/capy-assets";
+import { PaintedNavigation } from "./animated-nav";
 import { botanicalArtwork, BotanicalArtwork } from "./botanical-artwork";
 import { BotanicalDecor } from "./botanical-decor";
 import { CapyMascot } from "./capy-mascot";
@@ -19,11 +20,12 @@ type CapyHeroProps = {
   mood?: CapyMood;
   ornament?: ReactNode;
   sceneAction?: ReactNode;
+  portals?: ReactNode;
   children?: ReactNode;
 };
 
 export function CapyHero({
-  page, scene, accent, id, first, second, kicker, description, accessibleTitle, role, mood, ornament, sceneAction, children,
+  page, scene, accent, id, first, second, kicker, description, accessibleTitle, role, mood, ornament, sceneAction, portals, children,
 }: CapyHeroProps) {
   const illustrated = Object.hasOwn(botanicalArtwork, scene);
   return (
@@ -33,13 +35,16 @@ export function CapyHero({
         <KineticHeading id={id} first={first} second={second} accessibleTitle={accessibleTitle} />
         <p className="hero-summary">{description}</p>
         {children && <div className="hero-actions">{children}</div>}
+        <PaintedNavigation scene={scene} />
       </div>
       <div className="hero-scene">
-        {illustrated ? <BotanicalArtwork scene={scene} sizes="(max-width: 720px) 96vw, (max-width: 1500px) 63vw, 925px" preload /> :
+        {illustrated ? <BotanicalArtwork scene={scene} sizes="100vw" panoramic preload /> :
           <div className="hero-character"><CapyMascot role={role} mood={mood} size="hero" eager /></div>}
-        <BotanicalDecor petals={page === "home"} />
+        <BotanicalDecor scene={scene} />
         {sceneAction}
       </div>
+      {portals}
+      <PaintedNavigation scene={scene} dock />
     </section>
   );
 }
