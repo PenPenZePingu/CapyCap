@@ -13,6 +13,7 @@ import { useWorkspace } from "../../lib/personal/use-workspace";
 import { favoriteKey, patchTask, saveDocument, saveOpportunity, saveTask, setFavorite,
   workspaceErrorEvent, type DocumentKind } from "../../lib/personal/workspace";
 import { CapyMascot } from "../capy-mascot";
+import { PaintedAvatar } from "../botanical-artwork";
 import { Applications, type ApplicationView } from "./applications";
 import { Documents } from "./documents";
 import { explanation, OpportunityCard } from "./opportunity-card";
@@ -275,7 +276,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
       <button type="button" disabled>VEILLE AUTOMATIQUE — À VENIR</button></div>
     </section>}
     <section className={styles.chat} aria-labelledby="career-chat-title">
-      <div className={styles.header}><CapyMascot role="professionnel" size="xs" /><h2 id="career-chat-title">Parle carrière avec Cappy</h2></div>
+      <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="career-chat-title">Parle carrière avec Cappy</h2></div>
       {focused && <p>Offre sélectionnée · {focused.title}</p>}
       <div aria-live="polite" className={styles.transcript}>{turns.map((turn, index) => <article key={index}><p><strong>Toi</strong> · {turn.question}</p>
         <p className={styles.description}><strong>Cappy</strong> · {turn.text}</p></article>)}</div>

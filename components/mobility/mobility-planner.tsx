@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowDown, ArrowLeft, MessageCircle } from "lucide-react";
 import { buildChecklist } from "../../lib/mobility/checklist";
 import type { CountryOption } from "../../lib/mobility/countries";
 import { sameProfile, type MobilityProfile } from "../../lib/mobility/profile";
@@ -8,6 +9,7 @@ import {
   getPlanSnapshot, getServerPlanSnapshot, readPlan, savePlan, subscribeToPlan,
 } from "../../lib/mobility/storage";
 import { CapyHero } from "../capy-hero";
+import { AnimatedLink } from "../animated-link";
 import { MobilityChat } from "./mobility-chat";
 import { MobilityChecklist } from "./mobility-checklist";
 import { MobilityForm } from "./mobility-form";
@@ -52,14 +54,16 @@ export function MobilityPlanner({ countries }: { countries: CountryOption[] }) {
 
   return (
     <>
-      <CapyHero page="mobility" accent="lavender" id="mobility-title"
-        first="Le monde" second="T'attend!" kicker="Le grand départ"
+      <CapyHero page="mobility" scene="mobilite" accent="lavender" id="mobility-title"
+        first="Le monde" second="t’attend !" kicker="Le grand départ"
         accessibleTitle="Mobilité internationale — Le monde t’attend !"
         description="Partir à l’étranger ? Capy t’accompagne à chaque étape de ton aventure."
         role="voyageur" mood={plan ? "working" : "idle"}>
-        <a className="sticker-button" href="#mobilite-discussion">Poser une question</a>
+        <a className="sticker-button launch-button" href="#mobility-form-title">Préparer mon départ <ArrowDown size={17} aria-hidden="true" /></a>
+        <a className="scene-return" href="#mobilite-discussion" aria-label="Poser une question" title="Poser une question"><MessageCircle size={19} aria-hidden="true" /></a>
+        <AnimatedLink className="scene-return" href="/" aria-label="Retour au tableau de bord"><ArrowLeft size={19} aria-hidden="true" /></AnimatedLink>
       </CapyHero>
-      <div className={styles.workspace}>
+      <div className="world-content"><div className={styles.workspace}>
         <div className={styles.plan}>
           <MobilityForm countries={countries} plan={plan} onSave={updateProfile} />
           {storageWarning && (
@@ -71,6 +75,7 @@ export function MobilityPlanner({ countries }: { countries: CountryOption[] }) {
             onCheck={updateTask} headingRef={checklistHeading} celebrate={celebrate} />
         </div>
         <MobilityChat context={context} />
+      </div>
       </div>
     </>
   );

@@ -16,6 +16,10 @@
   min-width: 0;
   padding: clamp(16px, 2.6vw, 24px);
   scroll-margin-top: 16px;
+  border: 1px solid var(--world-stroke, var(--line));
+  border-radius: 25px 37px 25px 31px;
+  background: var(--world-sheet, var(--paper));
+  box-shadow: var(--world-frame, var(--capy-shadow));
 }
 
 .panel h2 {
@@ -89,8 +93,8 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  border: 2px solid var(--ink);
-  border-radius: 9px;
+  border: var(--capy-outline);
+  border-radius: 13px;
   background: var(--surface);
   padding: 8px 10px;
   color: var(--ink);
@@ -124,16 +128,16 @@
 
 .primaryButton {
   min-height: 44px;
-  border: 2px solid var(--ink);
-  border-radius: 9px;
-  background: var(--lime);
+  border: 1px solid var(--plum);
+  border-radius: 14px;
+  background: var(--plum);
   padding: 8px 13px;
-  color: var(--ink);
+  color: #fff;
   font-weight: 750;
 }
 
 .primaryButton:not(:disabled):hover {
-  background: var(--pink);
+  background: var(--plum-dark);
 }
 
 .primaryButton:disabled {

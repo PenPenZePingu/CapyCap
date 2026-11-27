@@ -3,7 +3,7 @@
 import { Pause, Play } from "lucide-react";
 import { useState } from "react";
 
-const line = "CAPYCAP / TROUVE TON CAP / TES PROJETS / TES OPPORTUNITÉS /";
+const line = "CAPPYCAP  ·  TROUVE TON CAP  ·  TES PROJETS  ·  TES OPPORTUNITÉS  ·";
 
 export function MarqueeBanner() {
   const [paused, setPaused] = useState(false);

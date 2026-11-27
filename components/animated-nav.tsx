@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { BriefcaseBusiness, ChevronDown, Compass, House, Menu, MessageCircle, X } from "lucide-react";
+import { Bookmark, BriefcaseBusiness, ChevronDown, Compass, FileText, House, Menu, MessageCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { sections } from "../lib/sections";
 import { AnimatedLink } from "./animated-link";
@@ -14,8 +15,31 @@ const mainLinks = [
   { href: "/#assistant", text: "Capy IA", icon: MessageCircle },
 ];
 
+const illustratedDestinations = [
+  { scene: "accueil", to: "/", title: "Accueil", icon: House, dock: "Accueil" },
+  { scene: "logement", to: "/rubriques/logement", title: "Logement", icon: House, dock: "Logement" },
+  { scene: "emploi", to: "/rubriques/emploi", title: "Stages et emplois", icon: BriefcaseBusiness, dock: "Emploi" },
+  { scene: "candidatures", to: "/rubriques/candidatures", title: "Candidatures", icon: FileText },
+  { scene: "rappels", to: "/#rappels", title: "Favoris et rappels", icon: Bookmark, dock: "Rappels" },
+  { scene: "mobilite", to: "/rubriques/mobilite", title: "Mobilité", icon: Compass },
+  { scene: "projets", to: "/#projets", title: "Mes projets", icon: Sparkles, dock: "Projets" },
+];
+
+export function PaintedNavigation({ scene, dock = false }: { scene: string; dock?: boolean }) {
+  const destinations = dock ? illustratedDestinations.filter((destination) => destination.dock) : illustratedDestinations;
+  return <nav className={dock ? "painting-dock" : "painting-index"} aria-label={dock ? "Dock des univers" : "Univers peints"}>
+    {destinations.map(({ scene: name, to, title, icon: Icon, dock: label }) =>
+      <AnimatedLink key={name} href={to} aria-current={scene === name ? "page" : undefined}>
+        <Icon size={20} aria-hidden="true" /><span>{dock ? label : title}</span>
+      </AnimatedLink>)}
+  </nav>;
+}
+
 function Brand({ onClick }: { onClick?: () => void }) {
-  return <AnimatedLink href="/" className="pop-brand" aria-label="CapyCap, accueil" onClick={onClick}>capycap.</AnimatedLink>;
+  return <AnimatedLink href="/" className="pop-brand" aria-label="CappyCap, accueil" onClick={onClick}>
+    <Image className="pop-brand-icon" src="/capy/brand/cappycap-64.png" width={40} height={40} alt="" unoptimized />
+    <span>CappyCap</span>
+  </AnimatedLink>;
 }
 
 function SectionLinks({ pathname, close }: { pathname: string; close: () => void }) {
@@ -92,7 +116,7 @@ export function AnimatedNav() {
           </button>
         </div>
       </header>
-      <dialog className="mobile-drawer" id="menu-mobile" ref={drawer} aria-label="Menu CapyCap">
+      <dialog className="mobile-drawer" id="menu-mobile" ref={drawer} aria-label="Menu CappyCap">
         <div className="pop-drawer-heading">
           <Brand onClick={closeDrawer} />
           <button className="icon-button" type="button" aria-label="Fermer le menu" onClick={closeDrawer}>

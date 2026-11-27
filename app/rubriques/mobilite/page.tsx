@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AnimatedLink as Link } from "../../../components/animated-link";
+import { PaintedLandscape } from "../../../components/botanical-artwork";
 import { MobilityPlanner } from "../../../components/mobility/mobility-planner";
 import { getCountries } from "../../../lib/mobility/countries";
 
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function MobilityPage() {
   return (
-    <div className="module-page">
-      <Link className="return-link" href="/">Retour au tableau de bord</Link>
+    <div className="module-page painted-world" data-world="mobilite">
+      <PaintedLandscape scene="mobilite" />
       <MobilityPlanner countries={getCountries()} />
     </div>
   );
