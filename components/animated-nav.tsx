@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Bookmark, BriefcaseBusiness, ChevronDown, Compass, FileText, Flower2, House, Menu, MessageCircle, Sparkles, X } from "lucide-react";
+import { Bookmark, BriefcaseBusiness, ChevronDown, Compass, FileText, House, Menu, MessageCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { sections } from "../lib/sections";
 import { AnimatedLink } from "./animated-link";
@@ -36,7 +37,8 @@ export function PaintedNavigation({ scene, dock = false }: { scene: string; dock
 
 function Brand({ onClick }: { onClick?: () => void }) {
   return <AnimatedLink href="/" className="pop-brand" aria-label="CappyCap, accueil" onClick={onClick}>
-    <Flower2 size={23} aria-hidden="true" /> CappyCap
+    <Image className="pop-brand-icon" src="/capy/brand/cappycap-64.png" width={40} height={40} alt="" unoptimized />
+    <span>CappyCap</span>
   </AnimatedLink>;
 }
 

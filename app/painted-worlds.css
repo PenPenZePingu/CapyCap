@@ -32,7 +32,6 @@
   min-height: 48px; padding: 0 .8rem 0 .7rem; gap: .5rem; border: 1px solid #f0d8a385; border-radius: 48% 52% 45% 55% / 12px 15px 11px 15px;
   color: #fff0cc; background: #19382ee8; text-shadow: 0 2px 8px #0007; box-shadow: 0 8px 23px #00150e3c; font-size: clamp(1.4rem, 2vw, 1.9rem);
 }
-.app-shell:has(.painted-world) .pop-brand svg { color: #f6ce84; }
 .app-shell:has(.painted-world) .pop-desktop-nav {
   padding: .3rem; gap: clamp(.05rem, .32vw, .35rem); border: 1px solid #ddc29e; border-radius: 999px;
   background: linear-gradient(160deg, #fff1d4, #eadbb8); box-shadow: 0 8px 26px #09180f60, inset 0 2px 0 #fff9ed;

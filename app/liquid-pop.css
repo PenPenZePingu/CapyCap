@@ -25,7 +25,7 @@
   font: 770 clamp(1.45rem, 2.5vw, 2rem)/1 var(--display);
   letter-spacing: -.055em;
 }
-.pop-brand svg { color: var(--plum); }
+.pop-brand-icon { flex: none; width: 40px; height: 40px; object-fit: contain; }
 .pop-desktop-nav { display: none; }
 .pop-mobile-nav { display: grid; gap: 5px; margin-top: 23px; }
 .pop-nav-link {
