@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PaintedLandscape } from "../../../components/botanical-artwork";
 import { MobilityPlanner } from "../../../components/mobility/mobility-planner";
 import { getCountries } from "../../../lib/mobility/countries";
 
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 export default function MobilityPage() {
   return (
     <div className="module-page painted-world" data-world="mobilite">
+      <PaintedLandscape scene="mobilite" />
       <MobilityPlanner countries={getCountries()} />
     </div>
   );

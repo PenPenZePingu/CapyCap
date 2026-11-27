@@ -1,7 +1,7 @@
 import { AnimatedLink as Link } from "../components/animated-link";
 import { ArrowDown, BriefcaseBusiness, Compass, FolderOpen, Heart, House, Ticket } from "lucide-react";
 import { AssistantSearch } from "../components/assistant-search";
-import { botanicalArtwork, BotanicalArtwork } from "../components/botanical-artwork";
+import { botanicalArtwork, BotanicalArtwork, PaintedLandscape } from "../components/botanical-artwork";
 import { CapyHero } from "../components/capy-hero";
 import { CapyMascot } from "../components/capy-mascot";
 import { PersonalReminders } from "../components/career/reminders";
@@ -15,6 +15,7 @@ import { sections } from "../lib/sections";
 export default function DashboardPage() {
   return (
     <div className="painted-world" data-world="accueil">
+      <PaintedLandscape scene="accueil" />
       <CapyHero page="home" scene="accueil" accent="lime" id="dashboard-title" first="Prends ton envol" second="avec Cappy !"
         kicker="Le jardin des possibles"
         description="Un logement, un stage ou un nouveau départ. Choisis ton prochain pas, Cappy t’accompagne."

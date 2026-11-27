@@ -1,5 +1,5 @@
 export const liquidTiming = {
-  cover: 280,
-  greeting: 440,
-  reveal: 320,
+  cover: 230,
+  greeting: 470,
+  reveal: 290,
 } as const;

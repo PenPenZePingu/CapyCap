@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight, CalendarDays, CircleCheck, ClipboardList, Compass, FileText, Heart, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { describeDeadline, dueGroup } from "../lib/career/dates";
 import { ongoingCareerStatuses } from "../lib/career/contract";
@@ -66,6 +66,7 @@ function CappySummary() {
 export function HomeCappy() {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const visible = useInView(trigger, { amount: .15 });
   const reduced = useReducedMotion();
 
   function close() {
@@ -73,7 +74,7 @@ export function HomeCappy() {
     trigger.current?.focus({ preventScroll: true });
   }
 
-  return <div className="home-cappy" onKeyDown={(event) => {
+  return <div className="home-cappy" data-visible={visible} onKeyDown={(event) => {
     if (open && event.key === "Escape") { event.stopPropagation(); close(); }
   }}>
     <button ref={trigger} type="button" className="home-cappy-trigger" aria-expanded={open}

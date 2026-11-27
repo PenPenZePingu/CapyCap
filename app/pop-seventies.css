@@ -35,6 +35,117 @@
 #rappels .chapter-heading h2 { --pop-coral: #ffafc8; }
 #projets .chapter-heading h2 { --pop-coral: #ffd182; }
 
+.painting-dock a { font-weight: 600; }
+.scene-portals .sticker-card { font-weight: 620; }
+.painted-world .chapter-paint .botanical-decor { opacity: .6; }
+.painted-world .botanical-decor .botanical-cloud-distant {
+  inset: 8% auto auto 18%; width: clamp(66px, 10%, 122px); opacity: .42;
+}
+.painted-world .botanical-decor .botanical-flower-secondary {
+  inset: auto auto -6% -4%; width: clamp(72px, 12%, 170px);
+  rotate: 36deg; opacity: .72;
+}
+.painted-world .home-cappy-trigger > span {
+  box-shadow: 0 0 14px #ffe5a475, 0 5px 16px #281b47a8, inset 0 2px #fff5d8;
+}
+.painted-world .home-cappy-trigger:is(:hover,:focus-visible,[aria-expanded="true"]) > span {
+  box-shadow: 0 0 22px #ffebb2c9, 0 5px 16px #281b47a8, inset 0 2px #fff5d8;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .painted-world .botanical-decor[data-visible="true"] .botanical-cloud-distant {
+    animation: cloud-crossing 39s -14s ease-in-out infinite alternate;
+  }
+  .painted-world .botanical-decor[data-visible="true"] .botanical-flower-secondary {
+    animation: blossom-sway 13s -3.8s ease-in-out infinite alternate;
+  }
+  .painted-world .botanical-decor[data-visible="true"] .botanical-leaves {
+    animation-delay: -2.2s;
+  }
+  .painted-world .home-cappy[data-visible="true"] .home-cappy-trigger .cappy-art-avatar {
+    animation: cappy-breathe 5.6s ease-in-out infinite;
+  }
+  .painted-world .home-cappy[data-visible="true"] .home-cappy-trigger::after {
+    animation: breathe-halo 6.7s -2s ease-in-out infinite;
+  }
+}
+
+@keyframes cloud-crossing { to { translate: -32% 7%; } }
+@keyframes blossom-sway { to { rotate: 44deg; translate: 5% -8%; } }
+@keyframes cappy-breathe { 50% { transform: translateY(-2px) rotate(-2deg) scale(1.04); } }
+@keyframes breathe-halo { 50% { transform: scale(1.06) translateY(-3px); } }
+
+.liquid-paint {
+  background:
+    url("/capy/botanical/nuage.webp") 7% 22% / min(37vw, 420px) auto no-repeat,
+    url("/capy/botanical/hibiscus.webp") right -45px bottom -44px / clamp(110px, 24vw, 300px) auto no-repeat,
+    radial-gradient(ellipse at 46% 45%, #ffe4b0, color-mix(in srgb, var(--accent, #e8b4f2) 63%, #d783c7) 58%, #704485);
+}
+.liquid-paint::before {
+  content: ""; position: absolute; inset: -6% auto auto -3%;
+  width: clamp(130px, 32vw, 400px); aspect-ratio: 470 / 355; rotate: 158deg;
+  background: url("/capy/botanical/feuillage.webp") center / contain no-repeat;
+}
+.liquid-overlay[data-phase="cover"] .liquid-paint {
+  animation: painted-cover var(--liquid-cover-ms) cubic-bezier(.37,.08,.27,1) both;
+}
+.liquid-overlay[data-phase="reveal"] .liquid-paint {
+  animation: painted-reveal var(--liquid-reveal-ms) cubic-bezier(.43,0,.3,1) both;
+}
+.liquid-greeting {
+  position: relative; isolation: isolate; display: flex; align-items: flex-start;
+  justify-content: center; width: min(96vw, 64rem); padding-inline: .65rem;
+}
+.liquid-cappy {
+  width: clamp(10rem, min(35vw, 52svh), 25rem); flex: none;
+  filter: drop-shadow(0 8px 0 #77486a50);
+}
+.liquid-cappy img { width: 100%; height: auto; }
+.liquid-bubble {
+  position: relative; isolation: isolate; align-self: center;
+  margin: 0 0 20% -3%; padding: .31em .45em .45em;
+  border: .055em solid var(--pop-ink); border-radius: 48% 45% 44% 46% / 43% 52% 40% 53%;
+  background: #fff1ce;
+  box-shadow: .05em .08em var(--pop-ink), inset 0 .05em #fff9e7;
+  font-size: clamp(1.55rem, min(6.2vw, 13svh), 5.6rem);
+}
+.liquid-bubble::after {
+  content: ""; position: absolute; z-index: -1; inset: auto auto -12% 16%;
+  width: 12%; height: 32%; border: solid var(--pop-ink); border-width: 0 0 .055em .055em;
+  border-radius: 0 0 0 72%; background: #fff1ce; rotate: -23deg;
+}
+.liquid-name { display: block; white-space: nowrap; }
+
+@keyframes painted-cover {
+  from { clip-path: ellipse(0% 0% at 12% 85%); }
+  to { clip-path: ellipse(128% 125% at 49% 56%); }
+}
+@keyframes painted-reveal {
+  from { clip-path: ellipse(128% 125% at 49% 56%); }
+  to { clip-path: ellipse(0% 0% at 96% 12%); }
+}
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .liquid-paint {
+    --paint-full: shape(from -18% -17%, curve to 118% -14% with 24% -26% / 75% -14%,
+      curve to 114% 117% with 135% 21% / 118% 81%, curve to -18% 113% with 78% 135% / 28% 111%,
+      curve to -18% -17% with -27% 82% / -13% 28%, close);
+    --paint-start: shape(from 12% 97%, curve to 13% 97% with 12% 96% / 13% 96%,
+      curve to 13% 98% with 14% 97% / 14% 98%, curve to 12% 98% with 13% 99% / 12% 99%,
+      curve to 12% 97% with 11% 98% / 11% 97%, close);
+    --paint-end: shape(from 96% 9%, curve to 97% 9% with 96% 8% / 97% 8%,
+      curve to 97% 10% with 98% 9% / 98% 10%, curve to 96% 10% with 97% 11% / 96% 11%,
+      curve to 96% 9% with 95% 10% / 95% 9%, close);
+  }
+  @keyframes painted-cover { from { clip-path: var(--paint-start); } to { clip-path: var(--paint-full); } }
+  @keyframes painted-reveal { from { clip-path: var(--paint-full); } to { clip-path: var(--paint-end); } }
+}
+
+@media (max-width: 640px) {
+  .liquid-greeting { flex-direction: column-reverse; align-items: center; padding: 0; }
+  .liquid-cappy { width: clamp(9rem, min(70vw, 42svh), 18rem); }
+  .liquid-bubble { margin: 0 0 -.4em; font-size: clamp(1.5rem, 8.4vw, 3.05rem); }
+}
+
 @media (max-width: 370px) {
   .painted-world .hero[data-page="home"] .hero-title { font-size: clamp(1.9rem, 12.5cqi, 2.95rem); }
   .pop-brand > span { font-size: 1.25rem; }

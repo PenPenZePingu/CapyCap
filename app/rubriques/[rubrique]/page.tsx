@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowDown, ArrowLeft, Clock3, FlaskConical } from "lucide-react";
 import { AnimatedLink } from "../../../components/animated-link";
+import { PaintedLandscape } from "../../../components/botanical-artwork";
 import { CapyHero } from "../../../components/capy-hero";
 import { CareerWorkspace } from "../../../components/career/career-workspace";
 import { HousingSearch } from "../../../components/housing/housing-search";
@@ -46,6 +47,7 @@ export default async function SectionPage({ params }: SectionPageProps) {
 
   return (
     <div className="module-page painted-world" data-world={rubrique}>
+      <PaintedLandscape scene={rubrique} />
       <CapyHero page={career ? "career" : "module"} scene={rubrique} accent={career ? "orange" : accent}
         id="section-title" {...headline}
         accessibleTitle={rubrique === "logement" ? undefined : section.title + " — " + headline.first + " " + headline.second}

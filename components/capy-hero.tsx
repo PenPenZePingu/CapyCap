@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import type { CapyMood, CapyRole } from "../lib/capy-assets";
 import { PaintedNavigation } from "./animated-nav";
-import { botanicalArtwork, BotanicalArtwork } from "./botanical-artwork";
-import { BotanicalDecor } from "./botanical-decor";
+import { botanicalArtwork } from "./botanical-artwork";
 import { CapyMascot } from "./capy-mascot";
 import { KineticHeading } from "./kinetic-heading";
 
@@ -38,9 +37,7 @@ export function CapyHero({
         <PaintedNavigation scene={scene} />
       </div>
       <div className="hero-scene">
-        {illustrated ? <BotanicalArtwork scene={scene} sizes="100vw" panoramic preload /> :
-          <div className="hero-character"><CapyMascot role={role} mood={mood} size="hero" eager /></div>}
-        <BotanicalDecor scene={scene} />
+        {!illustrated && <div className="hero-character"><CapyMascot role={role} mood={mood} size="hero" eager /></div>}
         {sceneAction}
       </div>
       {portals}

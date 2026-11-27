@@ -1,6 +1,7 @@
 .app-shell { position: relative; }
 .main-content:has(> .painted-world) { padding: 0; max-width: none; container-type: normal; }
 .painted-world {
+  --world-art-position: 59% 50%;
   --world-dark: #18392f;
   --world-shadow: #0a241c;
   --world-glow: #718452;
@@ -11,10 +12,27 @@
   --world-accent: #774a80;
   --world-margin: max(clamp(1.05rem, 5.8vw, 6.5rem), calc((100vw - 1510px) / 2));
   min-height: 100svh;
+  isolation: isolate;
   overflow: clip;
   background: radial-gradient(ellipse at 100% 18%, var(--world-glow), transparent 45%), var(--world-dark);
   color: var(--world-light);
 }
+.world-landscape {
+  position: sticky; z-index: -1; top: 0;
+  height: 100svh; margin-bottom: -100svh;
+  pointer-events: none; overflow: clip;
+}
+.world-landscape .botanical-artwork { --art-position: var(--world-art-position); }
+.world-landscape::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 57% 46%, transparent 38%, #25152b65 100%);
+}
+.painted-world[data-world="accueil"] { --world-art-position: 64% 49%; }
+.painted-world[data-world="logement"] { --world-art-position: 69% 55%; }
+.painted-world[data-world="emploi"] { --world-art-position: 69% 51%; }
+.painted-world[data-world="candidatures"] { --world-art-position: 69% 48%; }
+.painted-world[data-world="mobilite"] { --world-art-position: 65% 53%; }
+
 .painted-world[data-world="logement"] { --world-dark: #422f27; --world-shadow: #291b1d; --world-glow: #846239; --world-ornament: #ffd592; --world-accent: #86472f; --world-paper: #f8e5c9; }
 .painted-world[data-world="emploi"] { --world-dark: #203b29; --world-shadow: #10271e; --world-glow: #5e7446; --world-ornament: #efcf8c; --world-accent: #3c6046; --world-paper: #f1eacb; }
 .painted-world[data-world="candidatures"] { --world-dark: #3c283e; --world-shadow: #201725; --world-glow: #785561; --world-ornament: #f5d1a9; --world-accent: #714664; --world-paper: #f4e6df; }
@@ -43,26 +61,14 @@
 .app-shell:has(.painted-world) .pop-desktop-nav :focus-visible, .app-shell:has(.painted-world) .mobile-drawer :focus-visible { outline-color: #664473; }
 
 .painted-world .hero {
-  --hero-art-position: 62% 52%;
   display: grid; isolation: isolate; min-height: clamp(520px, 79svh, 820px); align-content: center; margin: 0; padding-block: 6.8rem 5.5rem;
-  overflow: clip; border: 0; border-radius: 0; box-shadow: none; background: var(--world-dark); color: var(--world-light);
+  overflow: clip; border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--world-light);
 }
 .painted-world .hero[data-page="home"] {
-  --hero-art-position: 64% 49%; min-height: max(700px, 100svh); align-content: center; padding-bottom: clamp(8.8rem, 19vh, 13rem);
+  min-height: max(700px, 100svh); align-content: center; padding-bottom: clamp(8.8rem, 19vh, 13rem);
 }
-.painted-world .hero[data-scene="logement"] { --hero-art-position: 69% 55%; }
-.painted-world .hero[data-scene="emploi"] { --hero-art-position: 69% 51%; }
-.painted-world .hero[data-scene="candidatures"] { --hero-art-position: 69% 48%; }
-.painted-world .hero[data-scene="mobilite"] { --hero-art-position: 65% 53%; }
 .painted-world .hero-scene {
-  position: absolute; inset: 0; min-height: 0; background: radial-gradient(ellipse at 79% 34%, var(--world-glow), transparent 64%), var(--world-shadow);
-}
-.painted-world .hero-scene .botanical-artwork { --art-position: var(--hero-art-position); }
-.painted-world .hero-scene::after {
-  inset: 0; width: auto; height: auto; z-index: 1;
-  background: linear-gradient(90deg, #0a1b15ce 0%, #0c1c17a8 20%, #10231c36 44%, transparent 66%),
-    linear-gradient(0deg, var(--world-dark), transparent 25%),
-    linear-gradient(180deg, #091d1a73, transparent 20%);
+  position: absolute; inset: 0; min-height: 0; background: transparent;
 }
 .painted-world .hero[data-illustrated="false"] .hero-character {
   position: absolute; width: min(35vw, 345px); inset: 27% 15% auto auto; filter: drop-shadow(0 22px 30px #00191070);
@@ -97,9 +103,9 @@
 .painted-world .launch-button:not(:disabled):hover, .scene-return:hover { background: #ffebba; box-shadow: 0 0 21px #ffdb8282, inset 0 1px 0 #fff9ed; }
 .painted-world :is(.hero,.scene-portals) :focus-visible { outline-color: #fff4b8; outline-offset: 5px; }
 .painted-world .botanical-decor .botanical-cloud { inset: 13% auto auto 48%; opacity: .62; }
-.painted-world .botanical-decor .botanical-leaves:nth-of-type(2) { width: clamp(95px, 16%, 255px); right: -3%; }
+.painted-world .botanical-decor .botanical-leaves { width: clamp(95px, 16%, 255px); right: -3%; }
 .painted-world .botanical-decor .botanical-leaves-secondary { width: clamp(75px, 10%, 145px); bottom: 1%; left: -4%; rotate: 24deg; opacity: .78; }
-.painted-world .botanical-decor .botanical-flower { right: -2.5%; bottom: -10%; width: clamp(94px, 16%, 222px); }
+.painted-world .botanical-decor .botanical-flower { right: -2%; bottom: -6%; width: clamp(94px, 16%, 222px); }
 .painted-world .botanical-decor .botanical-petal:nth-last-child(2) { left: 64%; --petal-time: 17s; --petal-delay: -5s; }
 .painted-world .botanical-decor .botanical-petal:nth-last-child(1) { left: 84%; --petal-time: 19s; --petal-delay: -10s; }
 
@@ -176,11 +182,6 @@
   .painted-world .hero, .painted-world .hero[data-page="home"] { padding: 5.75rem 0 2.3rem; align-content: start; min-height: max(650px, 84svh); }
   .painted-world .hero[data-page="home"] { min-height: max(730px, 100svh); }
   .painted-world .hero-scene { inset: 0; position: absolute; }
-  .painted-world .hero-scene .botanical-artwork { --art-position: 50% 53%; }
-  .painted-world .hero-scene::after {
-    background: linear-gradient(180deg, #071d18ac 3%, #0b251bb5 24%, #11241a22 44%, transparent 62%),
-      linear-gradient(0deg, var(--world-dark), transparent 25%), linear-gradient(90deg, #0f23181f, transparent 64%);
-  }
   .painted-world .hero-copy { width: min(91%, 26rem); min-width: 0; margin-inline: var(--world-margin); }
   .painted-world .hero-title { font-size: clamp(3rem, 14.5cqi, 5.9rem); }
   .painted-world .hero[data-page="home"] .hero-title { font-size: clamp(4.1rem, 17.4cqi, 6.9rem); }
@@ -191,7 +192,6 @@
   .painted-world .launch-button, .scene-return { min-height: 43px; }
   .scene-return { width: 43px; }
   .painted-world .hero[data-illustrated="false"] .hero-character { inset: 48% 11% auto auto; width: min(47vw, 280px); }
-  .painted-world .hero:not([data-page="home"]) .hero-scene .botanical-artwork { --art-position: 49% 47%; }
   .scene-portals { inset: auto var(--world-margin) 1rem; max-width: 450px; grid-template-columns: 1fr 1fr; gap: .6rem; padding: 0; }
   .scene-portals .sticker-card { font-size: clamp(.9rem, 3.7vw, 1.19rem); min-height: 54px; padding: .28rem .42rem; gap: .32rem; }
   .scene-portals .sticker-card:nth-child(n) { translate: none; }
@@ -210,9 +210,12 @@
 /* The reference pairs a violet night frame with warm parchment and a light dock. */
 .painted-world[data-world="accueil"] { --world-dark: #161d43; --world-shadow: #0e1537; --world-glow: #474585; --world-ornament: #ffd296; --world-accent: #7645a4; }
 .painted-world .hero-scene::after {
+  inset: 0; width: auto; height: auto; z-index: 1;
   background: linear-gradient(90deg, color-mix(in srgb, var(--world-shadow) 94%, transparent), color-mix(in srgb, var(--world-shadow) 77%, transparent) 22%, color-mix(in srgb, var(--world-shadow) 30%, transparent) 43%, transparent 64%),
-    linear-gradient(0deg, var(--world-dark), transparent 23%),
     linear-gradient(180deg, color-mix(in srgb, var(--world-shadow) 65%, transparent), transparent 22%);
+}
+.painted-world .hero:not([data-page="home"]) .hero-scene::after {
+  mask-image: linear-gradient(#000 78%, transparent);
 }
 .panoramic-artwork, .panoramic-artwork > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .app-shell:has(.painted-world) .pop-brand { background: #18203bbb; }
@@ -288,6 +291,7 @@
 
 .painted-world .parcours { margin: 0 auto; padding-block: 0 clamp(1rem, 5vw, 4rem); width: min(calc(100% - 2 * var(--world-margin)), 1400px); container-type: inline-size; }
 .painted-world .parcours .editorial-heading { margin-bottom: 1.35rem; gap: .7rem 1.4rem; justify-content: space-between; }
+.painted-world .parcours { scroll-margin-top: 1rem; }
 .garden-links { display: flex; gap: .65rem; flex-wrap: wrap; }
 .garden-links a { color: #ffe9b3; display: inline-flex; align-items: center; min-height: 44px; gap: .35rem; text-decoration: underline; text-underline-offset: 4px; }
 .painted-world .module-poster {
@@ -298,7 +302,10 @@
 .painted-world .module-poster:nth-of-type(2n) { border-radius: 9% 12% 7% 12% / 18% 25% 20% 22%; }
 .painted-world .module-poster-art { border-radius: 25% 26% 16% 22%; border: 1px solid #fff0ce; box-shadow: 0 3px 10px #61413455; }
 .painted-world .module-card { color: var(--world-ink); }
-.painted-world .home-signature { margin: 0; padding-block: 0 2rem; color: #ffe5c3; }
+.painted-world .home-signature {
+  width: fit-content; margin: 0 auto 2rem; padding: .5rem 1.1rem;
+  color: #fff2d8; background: #34223ded; border-radius: 42% 49% 41% 46% / 28% 22% 30% 17%;
+}
 .painted-world .botanical-decor .botanical-leaves-secondary {
   background-image: url("/capy/botanical/feuillage.webp"); aspect-ratio: 470 / 355; transform-origin: 12% 70%;
 }
@@ -329,6 +336,7 @@
 @keyframes scene-spark { to { scale: 1.4; opacity: .85; } }
 
 @media (max-width: 780px) {
+  .painted-world .world-landscape .botanical-artwork { --art-position: 50% 50%; }
   .painting-index { display: none; }
   .painting-dock { inset-block-end: 1rem; }
   .painted-world .hero-copy { width: min(91%, 30rem); }
@@ -341,7 +349,8 @@
   .painted-world .home-cappy-trigger > span { translate: none; }
   .painted-world .cappy-summary { inset: auto var(--world-margin) 15.95rem auto; }
   .painted-world .hero-scene::after {
-    background: linear-gradient(180deg, #181c42c7 3%, #1c254898 25%, #2f235334 43%, transparent 64%), linear-gradient(0deg, var(--world-dark), transparent 24%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--world-shadow) 90%, transparent) 4%,
+      color-mix(in srgb, var(--world-shadow) 76%, transparent) 27%, #2f235334 44%, transparent 68%);
   }
 }
 
@@ -362,7 +371,10 @@
 .world-content .painted-chapter .chapter-scenery {
   position: absolute; z-index: -1; inset: 0; border-radius: inherit; overflow: clip; pointer-events: none;
 }
-.chapter-scenery::after {
+.chapter-paint {
+  position: sticky; top: 0; height: min(100%, 100svh);
+}
+.chapter-paint::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(90deg, color-mix(in srgb, var(--chapter-shadow) 94%, transparent), transparent 68%),
     linear-gradient(0deg, color-mix(in srgb, var(--chapter-shadow) 95%, transparent), transparent 76%);
@@ -393,7 +405,7 @@
 .painted-chapter .browser-data-transfer .sticker-button { color: #442b40; }
 
 .world-content .painted-chat { grid-template-areas: "heading messages" "heading controls"; grid-template-columns: minmax(13.4rem,.65fr) minmax(0,1.3fr); }
-.painted-chat .chapter-scenery::after {
+.painted-chat .chapter-paint::after {
   background: linear-gradient(100deg, #171f49c9, #31214ede 60%, #3e2851c9),
     linear-gradient(0deg, var(--chapter-shadow), transparent 85%);
 }
@@ -446,25 +458,6 @@
 .cappy-art-avatar[data-portrait="logement"] .botanical-artwork { --art-position: 42% 61%; }
 .cappy-art-avatar[data-portrait="emploi"] .botanical-artwork { --art-position: 50% 49%; }
 
-.liquid-overlay .liquid-paint {
-  background: radial-gradient(ellipse closest-side at 50% 42%, #a1caf5, #658cd8 82%, transparent), linear-gradient(130deg,#314e94,#494d9c,#221b59);
-}
-.liquid-paint::before, .liquid-paint::after {
-  content: ""; position: absolute; width: min(38vw, 370px); aspect-ratio: 470 / 355;
-  background: url("/capy/botanical/feuillage.webp") center / contain no-repeat; opacity: .72;
-}
-.liquid-paint::before { top: -5%; left: -5%; rotate: -5deg; }
-.liquid-paint::after { bottom: -6%; right: -5%; rotate: 156deg; }
-.liquid-portrait { display: grid; position: relative; place-items: center; width: clamp(150px, 30vw, 340px); aspect-ratio: 1; }
-.liquid-portrait .liquid-cappy { width: 75%; border-color: #fff3c9; box-shadow: 0 0 0 13px #ffebc44a, 0 0 38px #ffeeaf99; }
-.liquid-orbit {
-  position: absolute; inset: 16% 1%; border: 2px solid #fff0c7; transform: rotate(-23deg) scaleY(.52); border-radius: 50%;
-  box-shadow: 0 0 17px #fff2c2; pointer-events: none;
-}
-.liquid-orbit:nth-child(2) { inset: 8% 0; transform: rotate(27deg) scaleY(.57); opacity: .64; }
-.liquid-orbit:nth-child(3) { inset: 4% 5%; transform: rotate(82deg) scaleY(.42); opacity: .28; }
-.liquid-greeting .liquid-name { color: #fff4dc; letter-spacing: .07em; text-shadow: 0 0 12px #ffe6b58f, 0 7px 17px #1b2869ac; }
-
 @media (max-width: 780px) {
   .world-content .painted-chat { grid-template-areas: "heading" "messages" "controls"; grid-template-columns: minmax(0,1fr); }
   .painted-chat .conversation-heading { flex-direction: row; align-items: center; }
@@ -481,10 +474,6 @@
   rotate: -19deg; box-shadow: 0 0 22px #ffdc8a6d; pointer-events: none; opacity: .47; transition: opacity .4s ease, scale .4s ease;
 }
 .painted-world .home-cappy-trigger:is(:hover,:focus-visible,[aria-expanded="true"])::after { opacity: .92; scale: 1.08; }
-.liquid-overlay[data-phase="cover"] .liquid-paint { animation-name: painted-iris-open; }
-.liquid-overlay[data-phase="reveal"] .liquid-paint { animation-name: painted-iris-close; }
-@keyframes painted-iris-open { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(80% at 50% 50%); } }
-@keyframes painted-iris-close { from { clip-path: circle(80% at 50% 50%); } to { clip-path: circle(0% at 50% 50%); } }
 @media (prefers-reduced-motion: reduce) { .painted-world .home-cappy-trigger::after { transition: none; } }
 .painted-world .home-cappy-trigger > span { padding: .26rem .83rem .26rem .34rem; }
 .painted-world .home-cappy-trigger .cappy-art-avatar { width: 33px; border-width: 1px; }

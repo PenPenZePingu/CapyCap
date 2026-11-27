@@ -406,28 +406,8 @@ html:has(.liquid-overlay) { scrollbar-gutter: auto; overflow: hidden; }
   display: grid;
   place-items: center;
   overflow: clip;
-  background: radial-gradient(ellipse at 50% 45%, #fff5d6, transparent 46%),
-    linear-gradient(152deg, var(--sky), var(--accent, var(--lavender)) 56%, var(--cream));
 }
-.liquid-overlay[data-phase="cover"] .liquid-paint { animation: liquid-cover var(--liquid-cover-ms) cubic-bezier(.37,.08,.27,1) both; }
-.liquid-overlay[data-phase="reveal"] .liquid-paint { animation: liquid-retract var(--liquid-reveal-ms) cubic-bezier(.43,0,.3,1) both; }
-.liquid-greeting { display: grid; justify-items: center; gap: .75rem; }
-.liquid-cappy {
-  position: relative; overflow: clip; width: clamp(122px, min(28vw, 38dvh), 265px); aspect-ratio: 1;
-  border: 2px solid #fff8d9; border-radius: 50%; box-shadow: 0 0 40px #ffecb4b3, 0 10px 26px #33234730;
-}
-.liquid-cappy .botanical-artwork { --art-position: 50% 60%; }
-.liquid-name { color: var(--plum-dark); font: 820 clamp(3.3rem, min(11vw, 14dvh), 7.5rem)/.9 var(--display); letter-spacing: -.065em; }
 .liquid-content[data-revealing="true"] .hero-copy { animation: page-arrive .48s ease-out both; }
-
-@keyframes liquid-cover {
-  from { clip-path: ellipse(0% 0% at 99% 108%); }
-  to { clip-path: ellipse(164% 172% at 90% 97%); }
-}
-@keyframes liquid-retract {
-  from { clip-path: ellipse(164% 172% at 90% 97%); }
-  to { clip-path: ellipse(0% 0% at 1% -8%); }
-}
 @keyframes page-arrive { from { opacity: .45; translate: 0 10px; } to { opacity: 1; translate: 0; } }
 @keyframes marquee-slide { to { transform: translateX(-50%); } }
 

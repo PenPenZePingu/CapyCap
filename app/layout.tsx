@@ -17,7 +17,7 @@ const bagel = localFont({
 const syne = localFont({
   src: "./fonts/syne.woff2",
   variable: "--font-syne",
-  weight: "400 800",
+  weight: "400 650",
   display: "swap",
 });
 

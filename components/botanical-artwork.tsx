@@ -13,6 +13,7 @@ import wideApplications from "../public/capy/botanical/wide/candidatures.webp";
 import wideReminders from "../public/capy/botanical/wide/rappels.webp";
 import wideTravel from "../public/capy/botanical/wide/mobilite.webp";
 import wideProjects from "../public/capy/botanical/wide/projets.webp";
+import { BotanicalDecor } from "./botanical-decor";
 
 export const botanicalArtwork: Readonly<Partial<Record<string, StaticImageData>>> = {
   accueil: home,
@@ -60,8 +61,27 @@ export function PaintedAvatar({ scene = "accueil" }: { scene?: string }) {
   </span>;
 }
 
+const supportingLandscapes: Readonly<Partial<Record<string, string>>> = {
+  formations: "emploi",
+  demarches: "candidatures",
+  aides: "logement",
+  evenements: "rappels",
+  agents: "projets",
+};
+
+export function PaintedLandscape({ scene }: { scene: string }) {
+  const landscape = Object.hasOwn(supportingLandscapes, scene) ? supportingLandscapes[scene] ?? scene : scene;
+  return <div className="world-landscape" aria-hidden="true">
+    <BotanicalArtwork scene={landscape} sizes="100vw" panoramic preload />
+    <BotanicalDecor scene={scene} petals={scene === "accueil"} />
+  </div>;
+}
+
 export function ChapterScenery({ scene }: { scene: string }) {
   return <div className="chapter-scenery" aria-hidden="true">
-    <BotanicalArtwork scene={scene} sizes="(max-width: 720px) 100vw, 87vw" panoramic />
+    <div className="chapter-paint">
+      <BotanicalArtwork scene={scene} sizes="(max-width: 720px) 100vw, 87vw" panoramic />
+      <BotanicalDecor scene={scene} />
+    </div>
   </div>;
 }
