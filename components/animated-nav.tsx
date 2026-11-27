@@ -29,7 +29,7 @@ export function PaintedNavigation({ scene, dock = false }: { scene: string; dock
   const destinations = dock ? illustratedDestinations.filter((destination) => destination.dock) : illustratedDestinations;
   return <nav className={dock ? "painting-dock" : "painting-index"} aria-label={dock ? "Dock des univers" : "Univers peints"}>
     {destinations.map(({ scene: name, to, title, icon: Icon, dock: label }) =>
-      <AnimatedLink key={name} href={to} aria-current={scene === name ? "page" : undefined} aria-label={title}>
+      <AnimatedLink key={name} href={to} aria-current={scene === name ? "page" : undefined}>
         <Icon size={20} aria-hidden="true" /><span>{dock ? label : title}</span>
       </AnimatedLink>)}
   </nav>;
