@@ -21,7 +21,7 @@ export function DashboardProjects() {
     <section id="projets" className="dashboard-projects painted-chapter" aria-labelledby="projects-title">
       <ChapterScenery scene="projets" />
       <div className="editorial-heading chapter-heading">
-        <h2 id="projects-title">Mes projets.</h2>
+        <h2 id="projects-title">Mes projets</h2>
       </div>
       <div className="activity-grid">
         <article className="capy-panel project-panel" data-accent="lavender">

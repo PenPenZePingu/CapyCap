@@ -15,7 +15,7 @@ import { sections } from "../lib/sections";
 export default function DashboardPage() {
   return (
     <div className="painted-world" data-world="accueil">
-      <CapyHero page="home" scene="accueil" accent="lime" id="dashboard-title" first="Trouve" second="ton cap."
+      <CapyHero page="home" scene="accueil" accent="lime" id="dashboard-title" first="Prends ton envol" second="avec Cappy !"
         kicker="Le jardin des possibles"
         description="Un logement, un stage ou un nouveau départ. Choisis ton prochain pas, Cappy t’accompagne."
         sceneAction={<HomeCappy />}

@@ -1,0 +1,41 @@
+:root {
+  --pop-display: var(--font-bagel), var(--display);
+  --pop-ink: #341b33;
+  --pop-coral: #ffa081;
+  --pop-honey: #ffce73;
+  --pop-extrusion: .021em .029em var(--pop-ink), .036em .049em var(--pop-ink),
+    .052em .069em var(--pop-ink), .063em .088em var(--pop-ink);
+}
+
+.painted-world .hero-title,
+.painted-chapter .chapter-heading h2,
+.painted-world .parcours h2,
+.pop-brand > span,
+.liquid-name {
+  color: var(--pop-coral);
+  font-family: var(--pop-display);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: -.027em;
+  -webkit-text-stroke: .039em var(--pop-ink);
+  paint-order: stroke fill;
+  text-shadow: var(--pop-extrusion);
+  line-height: 1.02;
+}
+
+.pop-brand > span { color: var(--pop-honey); }
+.painted-world .hero .hero-title { font-size: clamp(2rem, 12cqi, 7.1rem); }
+.painted-world .hero[data-page="home"] .hero-title { font-size: clamp(2.2rem, 13.1cqi, 7.15rem); }
+.painted-world .hero-title .second-line { color: var(--pop-honey); font-style: normal; }
+.painted-world [data-scene="mobilite"] .hero-title,
+.painted-world [data-scene="emploi"] .hero-title { --pop-coral: #ffc17b; --pop-honey: #ffe199; }
+.painted-world [data-scene="logement"] .hero-title { --pop-coral: #ffb086; --pop-honey: #ffd987; }
+.painted-world .parcours h2 { color: var(--pop-honey); }
+.painted-chapter .chapter-heading h2 { font-size: clamp(2rem, 6.3cqi, 5.4rem); }
+#rappels .chapter-heading h2 { --pop-coral: #ffafc8; }
+#projets .chapter-heading h2 { --pop-coral: #ffd182; }
+
+@media (max-width: 370px) {
+  .painted-world .hero[data-page="home"] .hero-title { font-size: clamp(1.9rem, 12.5cqi, 2.95rem); }
+  .pop-brand > span { font-size: 1.25rem; }
+}

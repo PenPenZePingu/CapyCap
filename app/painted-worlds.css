@@ -73,7 +73,7 @@
 }
 .painted-world .hero-kicker {
   display: flex; gap: .75rem; align-items: center; width: fit-content; margin: 0 0 1.25rem; color: var(--world-ornament);
-  font: 800 clamp(.7rem, 2.45cqi, .89rem)/1.2 var(--font-nunito), sans-serif; letter-spacing: .22em; text-shadow: 0 2px 8px #071401;
+  font: 700 clamp(.7rem, 2.45cqi, .89rem)/1.2 var(--display); letter-spacing: .17em; text-shadow: 0 2px 8px #071401;
 }
 .painted-world .hero-kicker::before, .painted-world .hero-kicker::after { content: ""; width: clamp(14px, 5cqi, 37px); height: 1px; background: var(--world-ornament); opacity: .8; }
 .painted-world .hero-kicker svg { width: .95rem; height: .95rem; }

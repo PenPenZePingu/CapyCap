@@ -12,7 +12,7 @@ import { sections } from "../../../lib/sections";
 type SectionPageProps = { params: Promise<{ rubrique: string }> };
 
 const moduleHeadlines: Record<string, { first: string; second: string }> = {
-  logement: { first: "Pose tes", second: "valises!" },
+  logement: { first: "Trouve ton", second: "logement" },
   formations: { first: "Trace ton", second: "parcours!" },
   demarches: { first: "Fais simple", second: "et avance!" },
   aides: { first: "Trouve", second: "tes aides!" },
@@ -48,7 +48,7 @@ export default async function SectionPage({ params }: SectionPageProps) {
     <div className="module-page painted-world" data-world={rubrique}>
       <CapyHero page={career ? "career" : "module"} scene={rubrique} accent={career ? "orange" : accent}
         id="section-title" {...headline}
-        accessibleTitle={section.title + " — " + headline.first + " " + headline.second}
+        accessibleTitle={rubrique === "logement" ? undefined : section.title + " — " + headline.first + " " + headline.second}
         kicker={career ? "Carrière" : section.title}
         description={section.detail}
         role={role} ornament={<Icon size={37} strokeWidth={2.2} />}>

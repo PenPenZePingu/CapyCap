@@ -28,7 +28,7 @@
   --surface: var(--paper);
   --muted: #565e50;
   --green: #35624a;
-  --display: var(--font-fraunces), Georgia, serif;
+  --display: var(--font-syne), Arial, sans-serif;
 }
 
 body {
@@ -36,7 +36,7 @@ body {
   margin: 0;
   background: radial-gradient(70rem 50rem at 90% 6%, #f1e4f5 0, transparent 71%), var(--canvas);
   color: var(--ink);
-  font-family: var(--font-nunito), Arial, sans-serif;
+  font-family: var(--display);
 }
 
 body:has(.mobile-drawer[open]) { overflow: hidden; }

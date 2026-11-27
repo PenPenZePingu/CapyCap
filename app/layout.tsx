@@ -1,13 +1,25 @@
 import type { Metadata } from "next";
-import { Fraunces, Nunito_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import "./globals.css";
 import "./liquid-pop.css";
 import "./painted-worlds.css";
+import "./pop-seventies.css";
 import { AppShell } from "../components/app-shell";
 
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
-const nunito = Nunito_Sans({ subsets: ["latin"], variable: "--font-nunito", display: "swap" });
+const bagel = localFont({
+  src: "./fonts/bagel-fat-one.woff2",
+  variable: "--font-bagel",
+  weight: "400",
+  display: "swap",
+});
+
+const syne = localFont({
+  src: "./fonts/syne.woff2",
+  variable: "--font-syne",
+  weight: "400 800",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "CappyCap", template: "%s | CappyCap" },
@@ -16,7 +28,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr" className={fraunces.variable + " " + nunito.variable}>
+    <html lang="fr" className={bagel.variable + " " + syne.variable}>
       <body>
         <AppShell>{children}</AppShell>
       </body>
