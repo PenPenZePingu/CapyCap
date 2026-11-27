@@ -217,7 +217,6 @@ h1, h2, h3, h4 { font-family: var(--display); }
 }
 
 .conversation-feed .student-message { justify-self: end; border-radius: 22px 22px 7px 22px; background: var(--lavender); }
-.assistant-message ul { display: flex; flex-wrap: wrap; gap: 3px 12px; }
 .assistant-message button { margin-top: 8px; }
 .prompt-stickers { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 11px; }
 .prompt-stickers button {
@@ -313,7 +312,6 @@ h1, h2, h3, h4 { font-family: var(--display); }
 
 
 .conversation-source { display: block; color: var(--green); font-size: .875rem; }
-.conversation-feed .conversation-reply { margin-top: 4px; white-space: pre-wrap; }
 .conversation-pointers { font-size: .9rem; }
 .conversation-pointers:empty { display: none; }
 .conversation-pointers ul { display: flex; flex-wrap: wrap; gap: 3px 12px; }

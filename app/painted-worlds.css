@@ -153,22 +153,6 @@
   min-height: 46px; color: #4e334a; background: linear-gradient(#fff2d7, #ebd7a7); border-color: #f3d095;
   box-shadow: 0 6px 18px #32132d66, inset 0 1px 0 #fffbdf; translate: 7vw 0;
 }
-.painted-world .cappy-summary {
-  isolation: isolate; inset: auto max(5vw, 1rem) clamp(9.05rem, 21vh, 15rem) auto; max-height: min(52vh, 26rem); width: min(36rem, 39vw);
-  overflow: visible; gap: .5rem; color: #422b40; border: 1px solid #efd094;
-  border-radius: 31% 25% 20% 22% / 11% 13% 12% 13%;
-  padding: clamp(.85rem, 1.85vw, 1.65rem); box-shadow: 0 15px 43px #120e20b5, inset 0 0 0 3px #fff7ddb2;
-  background: radial-gradient(ellipse at 25% 0%, #fff9e6, transparent 65%), linear-gradient(145deg, #ffefd8, #ebdbed);
-}
-.painted-world .cappy-summary::after {
-  content: ""; position: absolute; z-index: -1; width: 40px; height: 30px; right: 20%; top: calc(100% - 11px);
-  border-bottom: 1px solid #efd094; border-right: 1px solid #efd094; border-radius: 0 0 90% 0; transform: skewX(-22deg); background: #ebd7e1;
-}
-.painted-world .cappy-summary > header { justify-content: initial; }
-.painted-world .cappy-summary > header button { margin-left: auto; min-width: 40px; min-height: 40px; border-color: #bca48d; }
-.painted-world .cappy-summary h2 { font-size: clamp(1.18rem, 2.4vw, 1.8rem); line-height: 1; }
-.painted-world .cappy-summary-list { max-height: clamp(105px, 24vh, 240px); padding-inline: .12rem; overflow: auto; overscroll-behavior: contain; }
-.painted-world .cappy-summary :is(li,.cappy-summary-bubble) { border-radius: 23px 25px 21px 7px; background: #fff4e4a6; }
 .painted-world .cappy-art-avatar { width: clamp(36px, 4vw, 58px); border: 2px solid #dab986; box-shadow: 0 3px 7px #57334c35; }
 .painted-world .cappy-art-avatar .botanical-artwork { --art-position: 58% 56%; transform: scale(1.85); }
 .painted-world .marquee {
@@ -198,7 +182,6 @@
   .painted-world .home-cappy-trigger { inset: 44% 0 9.25rem auto; width: 92%; place-items: end end; padding: 0 var(--world-margin) .32rem 0; }
   .painted-world .home-cappy-trigger > span { translate: none; min-height: 43px; }
   .painted-world .home-cappy-trigger::before { inset: 10% 0 4% 3%; }
-  .painted-world .cappy-summary { inset: auto var(--world-margin) 12.25rem auto; width: min(26rem, calc(100% - 2 * var(--world-margin))); }
   .painted-world .botanical-decor .botanical-cloud { inset: 15% 5% auto auto; opacity: .68; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -275,7 +258,6 @@
 .scene-portals .sticker-card:hover { box-shadow: 0 12px 22px #141330ae, inset 0 0 0 3px #fff1d4; }
 .painted-world .home-cappy-trigger { inset: 21% 16% 35% 47%; }
 .painted-world .home-cappy-trigger > span { translate: 4vw 0; }
-.painted-world .cappy-summary { inset: auto max(5vw, 1rem) clamp(14.5rem, 28vh, 19rem) auto; }
 .painted-world .marquee { background: #222547; color: #f6d7ab; }
 .painted-world .marquee-control:hover { background: #48376b; }
 
@@ -347,7 +329,6 @@
   .scene-portals .sticker-card { min-height: 51px; }
   .painted-world .home-cappy-trigger { inset: 43% 0 12.9rem auto; }
   .painted-world .home-cappy-trigger > span { translate: none; }
-  .painted-world .cappy-summary { inset: auto var(--world-margin) 15.95rem auto; }
   .painted-world .hero-scene::after {
     background: linear-gradient(180deg, color-mix(in srgb, var(--world-shadow) 90%, transparent) 4%,
       color-mix(in srgb, var(--world-shadow) 76%, transparent) 27%, #2f235334 44%, transparent 68%);
@@ -404,7 +385,7 @@
 .painted-chapter .browser-data-transfer summary, .painted-chapter .browser-data-transfer p { color: #fff5e2; }
 .painted-chapter .browser-data-transfer .sticker-button { color: #442b40; }
 
-.world-content .painted-chat { grid-template-areas: "heading messages" "heading controls"; grid-template-columns: minmax(13.4rem,.65fr) minmax(0,1.3fr); }
+.world-content .painted-chapter.painted-chat { grid-template-areas: "heading messages" "heading controls"; grid-template-columns: minmax(13.4rem,.65fr) minmax(0,1.3fr); }
 .painted-chat .chapter-paint::after {
   background: linear-gradient(100deg, #171f49c9, #31214ede 60%, #3e2851c9),
     linear-gradient(0deg, var(--chapter-shadow), transparent 85%);
@@ -425,16 +406,6 @@
 .painted-chat .conversation-avatar .cappy-art-avatar { width: clamp(67px, 10vw, 140px); }
 .painted-chat .assistant-turn { display: flex; min-width: 0; flex-wrap: nowrap; gap: .36rem; align-items: end; }
 .painted-chat .assistant-turn .cappy-art-avatar { flex: none; }
-.painted-chat .conversation-feed .assistant-message:not(.conversation-error) {
-  position: relative; max-width: min(calc(100% - 3rem), 59ch); isolation: isolate;
-  padding: .72rem .92rem; border: 1px solid #fffaf0; border-radius: 22px 31px 22px 6px;
-  color: #473469; background: radial-gradient(ellipse at 14% 5%, #fffdf6, transparent 75%), #fff3df;
-  box-shadow: 0 8px 18px #150d335e;
-}
-.painted-chat .assistant-turn .assistant-message::before {
-  content: ""; position: absolute; z-index: -1; bottom: 3px; left: -6px; width: 11px; aspect-ratio: 1;
-  background: #fff3df; border-radius: 5px 0 0 10px; rotate: 24deg;
-}
 .painted-chat .conversation-source { color: #613a8c; font-family: var(--display); font-size: 1rem; }
 .painted-chat .conversation-feed .student-message { color: #3e2a60; border-color: #ecd7fb; background: #dcc3f4; }
 .painted-chat .conversation-pointers { padding-left: 3.2rem; color: #f6dfb5; }
@@ -459,8 +430,7 @@
 .cappy-art-avatar[data-portrait="emploi"] .botanical-artwork { --art-position: 50% 49%; }
 
 @media (max-width: 780px) {
-  .world-content .painted-chat { grid-template-areas: "heading" "messages" "controls"; grid-template-columns: minmax(0,1fr); }
-  .painted-chat .conversation-heading { flex-direction: row; align-items: center; }
+  .world-content .painted-chapter.painted-chat { grid-template-areas: "heading" "messages" "controls"; grid-template-columns: minmax(0,1fr); }
   .painted-chat .conversation-avatar .cappy-art-avatar { width: 52px; }
   .painted-chat .conversation-feed { min-height: 12rem; }
   .world-content .painted-chapter { padding: .9rem; border-radius: 27px 32px 24px 32px; }

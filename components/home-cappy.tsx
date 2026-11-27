@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowUpRight, CalendarDays, CircleCheck, ClipboardList, Compass, FileText, Heart, X } from "lucide-react";
-import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { CalendarDays, CircleCheck, ClipboardList, Compass, FileText, Heart } from "lucide-react";
+import { useInView } from "motion/react";
+import { createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { describeDeadline, dueGroup } from "../lib/career/dates";
 import { ongoingCareerStatuses } from "../lib/career/contract";
 import { getMobilityProgress } from "../lib/mobility/progress";
@@ -12,7 +12,7 @@ import { dossierHref, favoriteKey } from "../lib/personal/workspace";
 import { AnimatedLink } from "./animated-link";
 import { PaintedAvatar } from "./botanical-artwork";
 
-function CappySummary() {
+export function CappySummary() {
   const workspace = useWorkspace();
   const plan = readPlan(useSyncExternalStore(subscribeToPlan, getPlanSnapshot, getServerPlanSnapshot));
   const progress = plan ? getMobilityProgress(plan) : undefined;
@@ -63,37 +63,43 @@ function CappySummary() {
   </ul>;
 }
 
-export function HomeCappy() {
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const visible = useInView(trigger, { amount: .15 });
-  const reduced = useReducedMotion();
+type HomeCappyPanel = {
+  open: boolean;
+  show: () => void;
+  close: (returnFocus?: boolean) => void;
+};
 
-  function close() {
+const HomeCappyContext = createContext<HomeCappyPanel | null>(null);
+const triggerId = "home-cappy-trigger";
+
+export function HomeCappyProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+
+  function close(returnFocus = true) {
     setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
+    if (returnFocus) requestAnimationFrame(() => document.getElementById(triggerId)?.focus({ preventScroll: true }));
   }
 
-  return <div className="home-cappy" data-visible={visible} onKeyDown={(event) => {
-    if (open && event.key === "Escape") { event.stopPropagation(); close(); }
-  }}>
-    <button ref={trigger} type="button" className="home-cappy-trigger" aria-expanded={open}
-      aria-controls={open ? "home-cappy-summary" : undefined} onClick={() => setOpen((current) => !current)}>
+  return <HomeCappyContext.Provider value={{ open, show: () => setOpen(true), close }}>
+    {children}
+  </HomeCappyContext.Provider>;
+}
+
+export function useHomeCappyPanel() {
+  const panel = useContext(HomeCappyContext);
+  if (!panel) throw new Error("HomeCappyProvider is required.");
+  return panel;
+}
+
+export function HomeCappy() {
+  const panel = useHomeCappyPanel();
+  const scene = useRef<HTMLDivElement>(null);
+  const visible = useInView(scene, { amount: .15 });
+
+  return <div className="home-cappy" ref={scene} data-visible={visible}>
+    <button id={triggerId} type="button" className="home-cappy-trigger" aria-haspopup="dialog" aria-expanded={panel.open}
+      aria-controls={panel.open ? "cappy-inline-chat" : undefined} onClick={panel.show}>
       <span><PaintedAvatar /> Parler à Cappy</span>
     </button>
-    <AnimatePresence initial={false}>
-      {open && <motion.section className="cappy-summary" id="home-cappy-summary" aria-labelledby="home-cappy-title"
-        initial={reduced ? false : { opacity: 0, y: 10, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={reduced ? undefined : { opacity: 0, y: 6 }} transition={{ duration: reduced ? 0 : .2 }}>
-        <header><PaintedAvatar />
-          <h2 id="home-cappy-title">Ton point avec Cappy</h2>
-          <button type="button" aria-label="Fermer le point Cappy" onClick={close}><X size={19} aria-hidden="true" /></button>
-        </header>
-        <CappySummary />
-        <AnimatedLink className="cappy-summary-link" href="#assistant" onClick={() => setOpen(false)}>
-          Ouvrir le chat <ArrowUpRight size={15} aria-hidden="true" />
-        </AnimatedLink>
-      </motion.section>}
-    </AnimatePresence>
   </div>;
 }

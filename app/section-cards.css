@@ -1,0 +1,209 @@
+.painted-world .poster-grid {
+  gap: clamp(1.05rem, 2.2vw, 1.85rem) clamp(.9rem, 1.75vw, 1.45rem);
+  padding-block: .5rem 1rem;
+}
+
+.painted-world .garden-links a {
+  padding-inline: .7rem;
+  border: 1px solid #f7dfa37a;
+  border-radius: 1.18rem .9rem 1.1rem .85rem;
+  background: #362448ed;
+  box-shadow: 0 3px 8px #24102d64;
+}
+
+.painted-world .module-poster {
+  --card-accent: color-mix(in srgb, var(--accent, #e5c3ee) 76%, #b780bb);
+  --card-curve: 2.35rem 1.7rem 2.15rem 1.2rem / 1.7rem 2.4rem 1.6rem 2.1rem;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr) minmax(4.9rem, 39%);
+  min-height: clamp(9.8rem, 16cqi, 13rem);
+  gap: .32rem;
+  padding: clamp(.8rem, 2.15cqi, 1.45rem);
+  border: 1px solid #fff2d5;
+  border-radius: var(--card-curve);
+  outline: 0;
+  overflow: visible;
+  color: #473043;
+  background:
+    radial-gradient(ellipse 92% 105% at 6% 0%, #fff9e6 22%, #fff1d6c7 62%, transparent 100%),
+    linear-gradient(145deg, #ffedcf, var(--card-accent));
+  box-shadow:
+    0 2px #fff8df,
+    1px 5px #ad755d,
+    1px 7px #58334a,
+    2px 15px 22px #160d365c,
+    inset 0 -5px 10px #bc806127;
+  transition: translate .24s ease, rotate .24s ease, box-shadow .24s ease;
+}
+
+.painted-world .module-poster:nth-of-type(2n) {
+  --card-curve: 1.7rem 2.5rem 1.25rem 2.1rem / 2.25rem 1.75rem 1.8rem 1.55rem;
+  --card-lean: .65deg;
+  border-radius: var(--card-curve);
+}
+
+.painted-world .module-poster::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 4px;
+  border: 1px solid #fffdf094;
+  border-bottom-color: #b77c746e;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.module-poster .poster-copy {
+  position: relative;
+  align-self: center;
+  z-index: 2;
+  min-width: 0;
+}
+
+.poster-emblem {
+  display: grid;
+  place-items: center;
+  width: clamp(1.85rem, 4cqi, 2.55rem);
+  height: clamp(1.8rem, 3.8cqi, 2.35rem);
+  rotate: -8deg;
+  border: 1px solid #fff8e6;
+  border-radius: .74rem .63rem .72rem .46rem;
+  color: #53365b;
+  background: color-mix(in srgb, var(--card-accent), #fff5dd 30%);
+  box-shadow: 0 2px 0 #95638e77;
+}
+
+.painted-world .module-poster h3 {
+  margin-block: .48rem .3rem;
+  color: #482a46;
+  font: 400 clamp(1.05rem, 3.75cqi, 1.62rem)/1.11 var(--pop-display);
+  letter-spacing: -.014em;
+  text-wrap: pretty;
+}
+
+.painted-world .module-poster p {
+  color: #503b48;
+  font-size: clamp(.82rem, 1.7cqi, .96rem);
+  line-height: 1.35;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.painted-world .module-poster .module-poster-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.module-poster-art::before, .module-poster-art::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.module-poster-art::before {
+  z-index: -1;
+  inset: 15% 0 9%;
+  rotate: -12deg;
+  border-radius: 50% 43% 53% 38%;
+  background: radial-gradient(closest-side, #fffbdf, color-mix(in srgb, var(--card-accent), transparent 70%) 75%, transparent);
+}
+
+.module-poster-art::after {
+  z-index: -1;
+  inset: 50% -10% -16% 9%;
+  rotate: -22deg;
+  background: url("/capy/botanical/hibiscus.webp") center / contain no-repeat;
+  opacity: .6;
+  filter: saturate(.82);
+}
+
+.module-poster:nth-child(3n + 2) .module-poster-art::after { rotate: 20deg; }
+.module-poster:nth-child(3n) .module-poster-art::after { opacity: .42; }
+
+.module-poster-art img {
+  width: min(108%, 13.5rem);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  translate: 0 -.45rem;
+  filter: drop-shadow(0 5px 3px #78443949);
+}
+
+.poster-arrow {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  right: .55rem;
+  bottom: .48rem;
+  width: 1.78rem;
+  aspect-ratio: 1;
+  border: 1px solid #fff6dc;
+  border-radius: 48% 48% 45% 51%;
+  color: #623a66;
+  background: #fff1d4;
+  box-shadow: 0 2px 0 #8b607d70;
+}
+
+.painted-world .module-poster:is(:hover, :focus-visible) {
+  z-index: 1;
+  box-shadow: 0 2px #fff8df, 1px 6px #ad755d, 1px 8px #58334a, 2px 19px 29px #160d3680;
+}
+
+.painted-world .module-poster:focus-visible { outline: 3px solid #4b255f; outline-offset: 3px; }
+.module-poster:is(:hover, :focus-visible) .poster-arrow { color: #fff4dd; background: #74417c; }
+
+@media (min-width: 900px) {
+  .painted-world .module-poster[data-width="narrow"] { grid-template-columns: minmax(0, 1fr) minmax(4rem, 40%); }
+}
+
+@container (725px <= width <= 1050px) {
+  .painted-world .module-poster[data-width="narrow"] { grid-template-columns: minmax(0, 1fr); }
+  .module-poster[data-width="narrow"] .module-poster-art {
+    justify-self: end;
+    width: min(60%, 7rem);
+    margin-block-start: -1rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .painted-world .poster-grid { grid-template-columns: minmax(0, 1fr); }
+  .painted-world .module-poster:nth-child(odd) { margin-inline-end: .38rem; }
+  .painted-world .module-poster:nth-child(even) { margin-inline-start: .38rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .painted-world .module-poster:is(:hover, :focus-visible) { translate: 0 -.3rem; rotate: var(--card-lean, -.65deg); }
+  .module-poster-art img {
+    animation: poster-float var(--float-period, 6.25s) var(--float-delay, -2.1s) ease-in-out infinite;
+    animation-play-state: paused;
+  }
+  .module-poster-art[data-visible="true"] img { animation-play-state: running; }
+  .module-poster:nth-child(3n + 2) { --float-period: 7.4s; --float-delay: -1.2s; }
+  .module-poster:nth-child(3n) { --float-period: 5.85s; --float-delay: -3.75s; }
+  @keyframes poster-float { 50% { transform: translateY(-6px) rotate(1.6deg); } }
+
+  @supports (animation-timeline: view()) {
+    .module-poster {
+      animation: poster-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 52%;
+    }
+    @keyframes poster-rise { from { opacity: .42; transform: translateY(10px); } }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .painted-world .module-poster { transition: none; }
+}
