@@ -1,5 +1,6 @@
 "use client";
 
+import { Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { isRecord, maxQuestionLength, maxReplyLength, readCitations, readQuestion, recentExchanges, type Citation, type ReplySource } from "../lib/cappy-chat/contract";
 import { getChatSnapshot, getServerChatSnapshot, readTurns, rememberTurn, subscribeToChat } from "../lib/cappy-chat/history";
@@ -9,6 +10,9 @@ import { getPlanSnapshot, readPlan } from "../lib/mobility/storage";
 import { sections } from "../lib/sections";
 import { AnimatedLink as Link } from "./animated-link";
 import { ChapterScenery, PaintedAvatar } from "./botanical-artwork";
+import { ChatReplyText } from "./chat-reply-text";
+import { CappySummary, useHomeCappyPanel } from "./home-cappy";
+import { useChatSounds } from "./use-chat-sounds";
 
 const suggestions = [
   "Trouver un logement", "Chercher un stage", "Découvrir les aides", "Où en suis-je de ma checklist ?",
@@ -72,18 +76,18 @@ function Reply({ text, source, citations, streaming = false }: {
   return (
     <div className="assistant-turn">
       <PaintedAvatar />
-      <div className="assistant-message" aria-live={streaming ? "off" : undefined} data-source={source}>
+      <div className="assistant-message" data-bubble="cloud" aria-live={streaming ? "off" : undefined} data-source={source}>
         <strong className="conversation-source">
           {source === "project" ? "Données du projet" : "Proposition IA · à vérifier"}
         </strong>
-        <p className="conversation-reply">{text}</p>
+        <ChatReplyText text={text} />
         {citations && (
           <div className="conversation-citations">
             <strong>Résultats de recherche Web</strong>
             {citations.length > 0 ? (
               <ol>
-                {citations.map(({ title, url }, index) => (
-                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{index + 1}. {title}</a></li>
+                {citations.map(({ title, url }) => (
+                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{title}</a></li>
                 ))}
               </ol>
             ) : <p>Aucune source exploitable pour cette recherche.</p>}
@@ -95,6 +99,8 @@ function Reply({ text, source, citations, streaming = false }: {
 }
 
 export function AssistantSearch() {
+  const panel = useHomeCappyPanel();
+  const sounds = useChatSounds();
   const [query, setQuery] = useState("");
   const [web, setWeb] = useState(false);
   const [pending, setPending] = useState<PendingReply | null>(null);
@@ -102,9 +108,12 @@ export function AssistantSearch() {
   const snapshot = useSyncExternalStore(subscribeToChat, getChatSnapshot, getServerChatSnapshot);
   const turns = useMemo(() => readTurns(snapshot), [snapshot]);
   const opened = useSyncExternalStore(subscribeToHash, () => window.location.hash === "#assistant", () => false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const composer = useRef<HTMLInputElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const inflight = useRef<AbortController | null>(null);
   const followLatest = useRef(true);
+  const lastFeedTop = useRef(0);
   const busy = pending !== null && !pending.error;
 
   useEffect(() => () => {
@@ -114,9 +123,17 @@ export function AssistantSearch() {
   }, []);
 
   useEffect(() => {
+    const drawer = dialog.current;
+    if (!drawer || !panel.open) return;
+    drawer.showModal();
+    composer.current?.focus({ preventScroll: true });
+    return () => drawer.close();
+  }, [panel.open]);
+
+  useEffect(() => {
     const log = feed.current;
-    if (log && followLatest.current) log.scrollTop = log.scrollHeight;
-  }, [turns, pending]);
+    if (log) log.scrollTop = followLatest.current ? log.scrollHeight : lastFeedTop.current;
+  }, [turns, pending, panel.open]);
 
   async function ask(text: string, search = web) {
     const question = readQuestion(text);
@@ -129,8 +146,10 @@ export function AssistantSearch() {
     let source: ReplySource = isChecklistProgressQuestion(question) ? "project" : "model";
     let reply = "";
     let citations: Citation[] | undefined;
+    let replyAppeared = false;
     setPending({ question, reply, source, web: search, citations });
     setQuery("");
+    sounds.play("sent");
 
     try {
       const project = summarizeProject(readPlan(getPlanSnapshot()));
@@ -168,6 +187,10 @@ export function AssistantSearch() {
         reply += event.text;
         if (reply.length > maxReplyLength) throw new Error("La réponse reçue est trop longue.");
         setPending({ question, reply, source, web: search, citations });
+        if (!replyAppeared && reply.trim()) {
+          replyAppeared = true;
+          sounds.play("reply");
+        }
       }
 
       if (inflight.current !== request) return;
@@ -192,24 +215,38 @@ export function AssistantSearch() {
   }
 
   const mood = busy && pending.source === "model" ? "thinking"
-    : opened && !pending && turns.length === 0 ? "welcome" : "idle";
+    : (opened || panel.open) && !pending && turns.length === 0 ? "welcome" : "idle";
+  const SoundIcon = sounds.enabled ? Volume2 : VolumeX;
 
-  return (
-    <section id="assistant" className="conversation painted-chapter painted-chat" aria-labelledby="assistant-title">
-      <ChapterScenery scene="candidatures" />
+  const conversation = (
+    <>
       <div className="conversation-heading">
-        <span className="conversation-avatar" data-mood={mood}><PaintedAvatar /></span>
-        <div>
-          <h2 id="assistant-title">Discuter avec Capy</h2>
-          <p>IA avec GroqCloud. Confirme les informations administratives auprès de l’organisme compétent.</p>
+        <div className="conversation-heading-row">
+          <span className="conversation-avatar" data-mood={mood}><PaintedAvatar /></span>
+          <h2 id="assistant-title">Discuter avec Cappy</h2>
+          <div className="conversation-actions">
+            <button type="button" aria-label="Sons du chat" aria-pressed={sounds.enabled}
+              onClick={() => sounds.setEnabled(!sounds.enabled)}>
+              <SoundIcon size={18} aria-hidden="true" />
+            </button>
+            {panel.open && <button type="button" aria-label="Fermer la conversation" onClick={() => panel.close()}>
+              <X size={21} aria-hidden="true" />
+            </button>}
+          </div>
         </div>
+        <p>IA avec GroqCloud. Confirme les informations administratives auprès de l’organisme compétent.</p>
+        {panel.open && <details className="conversation-summary">
+          <summary>Mon point avec Cappy</summary>
+          <CappySummary />
+        </details>}
       </div>
-      <div className="conversation-feed" role="log" aria-label="Conversation avec Capy" tabIndex={0} ref={feed}
+      <div className="conversation-feed" role="log" aria-label="Conversation avec Cappy" tabIndex={0} ref={feed}
         onScroll={({ currentTarget }) => {
+          lastFeedTop.current = currentTarget.scrollTop;
           followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 45;
         }}>
         <div className="assistant-turn"><PaintedAvatar />
-          <p className="assistant-message">Salut, moi c’est Cappy ! Dis-moi ce que tu prépares ou demande-moi où en est ta checklist.</p>
+          <p className="assistant-message" data-bubble="cloud">Salut, moi c’est Cappy ! Dis-moi ce que tu prépares ou demande-moi où en est ta checklist.</p>
         </div>
         {turns.map(({ id, question, reply, source, citations }) => (
           <div className="contents" key={id}>
@@ -251,12 +288,41 @@ export function AssistantSearch() {
         </label>
         <form onSubmit={submit} className="conversation-form" aria-label="Envoyer une question à Cappy">
           <label className="sr-only" htmlFor="assistant-query">Ta question pour Cappy</label>
-          <input id="assistant-query" type="search" value={query}
+          <input ref={composer} id="assistant-query" type="search" value={query}
             onChange={(event) => setQuery(event.target.value)} placeholder="Ex. trouver un stage à Lyon"
             autoComplete="off" maxLength={maxQuestionLength} required />
           <button type="submit" className="sticker-button sticker-button-ink" disabled={busy || !query.trim()}>Envoyer</button>
         </form>
       </div>
+    </>
+  );
+
+  if (panel.open) {
+    return <dialog ref={dialog} id="cappy-inline-chat" className="painted-chat cappy-inline-chat" aria-labelledby="assistant-title"
+      onCancel={(event) => { event.preventDefault(); panel.close(); }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        panel.close();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) panel.close();
+        } else if (event.target instanceof Element && event.target.closest("a[href^='/']:not([target]), a[href^='#']:not([target])")
+          && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+          panel.close(false);
+        }
+      }}>
+      {conversation}
+    </dialog>;
+  }
+
+  return (
+    <section id="assistant" className="conversation painted-chapter painted-chat" aria-labelledby="assistant-title">
+      <ChapterScenery scene="candidatures" />
+      {conversation}
     </section>
   );
 }

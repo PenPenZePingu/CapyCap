@@ -4,6 +4,7 @@ import { PaintedNavigation } from "./animated-nav";
 import { botanicalArtwork } from "./botanical-artwork";
 import { CapyMascot } from "./capy-mascot";
 import { KineticHeading } from "./kinetic-heading";
+import { RubricCappy } from "./rubric-cappy";
 
 type CapyHeroProps = {
   page: "home" | "mobility" | "career" | "module";
@@ -37,7 +38,9 @@ export function CapyHero({
         <PaintedNavigation scene={scene} />
       </div>
       <div className="hero-scene">
-        {!illustrated && <div className="hero-character"><CapyMascot role={role} mood={mood} size="hero" eager /></div>}
+        {!illustrated && <div className="hero-character" aria-hidden="true">
+          {page === "module" ? <RubricCappy scene={scene} hero /> : <CapyMascot role={role} mood={mood} size="hero" eager />}
+        </div>}
         {sceneAction}
       </div>
       {portals}
