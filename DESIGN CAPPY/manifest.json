@@ -1,0 +1,33 @@
+{
+  "nom_app": "CappyCap",
+  "nom_mascotte": "Cappy",
+  "statut": "LIVRAISON PARTIELLE - NE PAS REMPLACER LES 7 SCENES EN BLOC",
+  "pages": {
+    "accueil": {
+      "fichier": "illustrations_pretes/01_accueil_conserve.webp",
+      "statut": "illustration originale conservée, non redessinée"
+    },
+    "logement": {
+      "fichier": "illustrations_pretes/02_logement_redessine.webp",
+      "statut": "nouvelle illustration complète peinte nativement, pas d’ancienne tête superposée"
+    },
+    "stages": {
+      "statut": "non redessinée en fond autonome"
+    },
+    "candidatures": {
+      "statut": "non redessinée en fond autonome"
+    },
+    "rappels": {
+      "statut": "non redessinée en fond autonome"
+    },
+    "mobilite": {
+      "statut": "non redessinée en fond autonome"
+    },
+    "projets": {
+      "statut": "non redessinée en fond autonome"
+    }
+  },
+  "reference": "references_non_deployables/concept_six_ecrans_UI_dessinee.png",
+  "attention": "Concept de six écrans avec UI peinte dans les pixels : ne PAS utiliser comme fonds Next.js, car boutons/texte ne seront pas interactifs.",
+  "direction": "Dream Botanical Editorial 3D — oreilles courtes identiques, visage rond, museau court, lunettes violettes, sac violet, corps entier et tête dessinés ensemble, pas de masquage flou ou overlay de tête."
+}
