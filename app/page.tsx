@@ -1,10 +1,12 @@
 import { AnimatedLink as Link } from "../components/animated-link";
-import { FolderOpen, MessagesSquare, Ticket } from "lucide-react";
+import { ArrowRight, FolderOpen, Heart, MessagesSquare, Ticket } from "lucide-react";
 import { AssistantSearch } from "../components/assistant-search";
+import { botanicalArtwork, BotanicalArtwork } from "../components/botanical-artwork";
 import { CapyHero } from "../components/capy-hero";
 import { CapyMascot } from "../components/capy-mascot";
 import { PersonalReminders } from "../components/career/reminders";
 import { DashboardProjects } from "../components/dashboard-projects";
+import { HomeCappy } from "../components/home-cappy";
 import { MarqueeBanner } from "../components/marquee-banner";
 import { StickerCard } from "../components/sticker-card";
 import { sectionArtwork } from "../lib/capy-sections";
@@ -13,20 +15,19 @@ import { sections } from "../lib/sections";
 export default function DashboardPage() {
   return (
     <>
-      <CapyHero page="home" accent="lime" id="dashboard-title" first="Trouve" second="Ton cap!"
-        kicker="Le futur commence ici"
-        description="Des opportunités partout, des projets plein la tête. Capy t’aide à tout organiser.">
-        <a href="#parcours" className="sticker-button launch-button">C’est parti !</a>
+      <CapyHero page="home" scene="accueil" accent="lime" id="dashboard-title" first="Trouve" second="ton cap."
+        kicker="Ton espace étudiant"
+        description="Logement, stages, projets. Cappy t’aide à trouver les bonnes opportunités et à organiser la suite."
+        sceneAction={<HomeCappy />}>
+        <a href="#parcours" className="sticker-button launch-button">Explorer les rubriques <ArrowRight size={18} aria-hidden="true" /></a>
       </CapyHero>
       <MarqueeBanner />
 
       <nav className="sticker-grid" aria-label="Accès rapides">
-        <StickerCard href="/#projets" accent="lavender" label="01 / À suivre" title="Mes projets"
-          icon={<FolderOpen size={60} strokeWidth={1.9} />} />
-        <StickerCard href="/#opportunites" accent="pink" label="02 / À explorer" title="Les bons plans"
-          icon={<Ticket size={60} strokeWidth={1.9} />} />
-        <StickerCard href="/#assistant" accent="yellow" label="03 / Capy IA" title="Une question ?"
-          icon={<MessagesSquare size={60} strokeWidth={1.9} />} />
+        <StickerCard href="/#projets" accent="lavender" title="Mes projets" icon={<FolderOpen size={22} />} />
+        <StickerCard href="/#opportunites" accent="yellow" title="Les bons plans" icon={<Ticket size={22} />} />
+        <StickerCard href="/#rappels" accent="pink" title="Favoris et rappels" icon={<Heart size={22} />} />
+        <StickerCard href="/#assistant" accent="lavender" title="Discuter avec Cappy" icon={<MessagesSquare size={22} />} />
       </nav>
 
       <PersonalReminders />
@@ -44,13 +45,15 @@ export default function DashboardPage() {
             const Icon = section.icon;
             return (
               <Link href={"/rubriques/" + section.slug} className="module-poster" key={section.slug}
-                data-accent={accent} data-width={width}>
+                data-accent={accent} data-width={width} data-scene={section.slug}>
                 <div className="poster-copy">
                   <Icon size={24} aria-hidden="true" />
                   <h3>{section.title}</h3>
                   <p>{section.description}</p>
                 </div>
-                <CapyMascot role={role} size="md" />
+                {botanicalArtwork[section.slug] ? <div className="module-poster-art">
+                  <BotanicalArtwork scene={section.slug} sizes="(max-width: 510px) 40vw, (max-width: 725px) 25vw, 180px" />
+                </div> : <CapyMascot role={role} size="md" />}
               </Link>
             );
           })}

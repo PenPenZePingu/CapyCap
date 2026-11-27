@@ -40,17 +40,17 @@ export default async function SectionPage({ params }: SectionPageProps) {
   const Icon = section.icon;
   const career = section.slug === "emploi" || section.slug === "candidatures";
   const headline = career
-    ? { first: "Passons", second: "À l'action!" }
+    ? rubrique === "candidatures" ? { first: "CV et", second: "candidatures" } : { first: "Stages", second: "et emplois" }
     : moduleHeadlines[section.slug] ?? { first: "Ton cap", second: section.title };
 
   return (
     <div className="module-page">
       <AnimatedLink className="return-link" href="/">Retour au tableau de bord</AnimatedLink>
-      <CapyHero page={career ? "career" : "module"} accent={career ? "orange" : accent}
+      <CapyHero page={career ? "career" : "module"} scene={rubrique} accent={career ? "orange" : accent}
         id="section-title" {...headline}
         accessibleTitle={section.title + " — " + headline.first + " " + headline.second}
-        kicker={career ? "Opportunités & carrière" : section.title}
-        description={career ? "Stages, alternances et CV : développe ton avenir avec Capy." : section.detail}
+        kicker={career ? "Carrière" : section.title}
+        description={section.detail}
         role={role} ornament={<Icon size={37} strokeWidth={2.2} />}>
         {rubrique !== "logement" && !career && <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>}
       </CapyHero>

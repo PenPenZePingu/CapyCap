@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
+import { Fraunces, Nunito_Sans } from "next/font/google";
 import type { ReactNode } from "react";
-import "@fontsource-variable/dm-sans";
-import "@fontsource-variable/bricolage-grotesque";
 import "./globals.css";
 import "./liquid-pop.css";
 import { AppShell } from "../components/app-shell";
 
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
+const nunito = Nunito_Sans({ subsets: ["latin"], variable: "--font-nunito", display: "swap" });
+
 export const metadata: Metadata = {
-  title: { default: "CapyCap", template: "%s | CapyCap" },
+  title: { default: "CappyCap", template: "%s | CappyCap" },
   description: "Trouve ton cap, on s’occupe du reste. Ton tableau de bord étudiant.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" className={fraunces.variable + " " + nunito.variable}>
       <body>
         <AppShell>{children}</AppShell>
       </body>

@@ -52,7 +52,7 @@ export function MobilityPlanner({ countries }: { countries: CountryOption[] }) {
 
   return (
     <>
-      <CapyHero page="mobility" accent="lavender" id="mobility-title"
+      <CapyHero page="mobility" scene="mobilite" accent="lavender" id="mobility-title"
         first="Le monde" second="T'attend!" kicker="Le grand départ"
         accessibleTitle="Mobilité internationale — Le monde t’attend !"
         description="Partir à l’étranger ? Capy t’accompagne à chaque étape de ton aventure."

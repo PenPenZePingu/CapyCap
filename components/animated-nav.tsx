@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BriefcaseBusiness, ChevronDown, Compass, House, Menu, MessageCircle, X } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, Compass, Flower2, House, Menu, MessageCircle, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { sections } from "../lib/sections";
 import { AnimatedLink } from "./animated-link";
@@ -15,7 +15,9 @@ const mainLinks = [
 ];
 
 function Brand({ onClick }: { onClick?: () => void }) {
-  return <AnimatedLink href="/" className="pop-brand" aria-label="CapyCap, accueil" onClick={onClick}>capycap.</AnimatedLink>;
+  return <AnimatedLink href="/" className="pop-brand" aria-label="CappyCap, accueil" onClick={onClick}>
+    <Flower2 size={23} aria-hidden="true" /> CappyCap
+  </AnimatedLink>;
 }
 
 function SectionLinks({ pathname, close }: { pathname: string; close: () => void }) {
@@ -92,7 +94,7 @@ export function AnimatedNav() {
           </button>
         </div>
       </header>
-      <dialog className="mobile-drawer" id="menu-mobile" ref={drawer} aria-label="Menu CapyCap">
+      <dialog className="mobile-drawer" id="menu-mobile" ref={drawer} aria-label="Menu CappyCap">
         <div className="pop-drawer-heading">
           <Brand onClick={closeDrawer} />
           <button className="icon-button" type="button" aria-label="Fermer le menu" onClick={closeDrawer}>

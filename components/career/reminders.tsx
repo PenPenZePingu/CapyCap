@@ -6,7 +6,7 @@ import { describeDeadline, dueGroup, dueGroups, type Deadline } from "../../lib/
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { dossierHref, favoriteKey, homeAnchor, setFavorite, workspaceErrorEvent } from "../../lib/personal/workspace";
 import { AnimatedLink } from "../animated-link";
-import { CapyMascot } from "../capy-mascot";
+import { BotanicalArtwork } from "../botanical-artwork";
 import { TaskRow } from "./applications";
 import styles from "./career.module.css";
 
@@ -51,8 +51,8 @@ export function PersonalReminders() {
   const homes = favorites.flatMap(({ kind, id }) => kind === "housing" && state.homes[id] ?
     [{ id, ...state.homes[id] }] : []);
   return <section id="rappels" className={styles.reminders} aria-labelledby="cappy-reminder-title">
-    <header className={styles.reminderHeader}>
-      <CapyMascot role="administratif" size="sm" />
+    <header className={styles.reminderHeader + " painted-heading"} data-scene="rappels" data-accent="pink">
+      <div className="painted-heading-art"><BotanicalArtwork scene="rappels" sizes="(max-width: 720px) 80vw, 460px" /></div>
       <div><h2 id="cappy-reminder-title">Cappy te rappelle !</h2><p>Retrouve tes favoris, tes tâches et les prochaines échéances.</p></div>
     </header>
     {error && <p role="alert" className={styles.alert}>Le navigateur n’a pas pu enregistrer cette modification.</p>}

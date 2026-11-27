@@ -2,6 +2,7 @@
 
 import { AnimatedLink as Link } from "./animated-link";
 import { BrowserDataTransfer } from "./browser-data-transfer";
+import { BotanicalArtwork } from "./botanical-artwork";
 import { ClipboardList, Compass, Ticket } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { getMobilityProgress } from "../lib/mobility/progress";
@@ -18,7 +19,8 @@ export function DashboardProjects() {
 
   return (
     <section id="projets" className="dashboard-projects" aria-labelledby="projects-title">
-      <div className="editorial-heading">
+      <div className="editorial-heading painted-heading" data-scene="projets" data-accent="lavender">
+        <div className="painted-heading-art"><BotanicalArtwork scene="projets" sizes="(max-width: 720px) 80vw, 460px" /></div>
         <h2 id="projects-title">Mes projets.</h2>
       </div>
       <div className="activity-grid">
@@ -58,8 +60,7 @@ export function DashboardProjects() {
         <article id="opportunites" className="capy-panel opportunities-panel">
           <span className="panel-icon" data-accent="pink"><Ticket size={23} aria-hidden="true" /></span>
           <h3>Opportunités</h3>
-          <p>Aucune offre disponible dans CapyCap pour le moment.</p>
-          <p className="text-sm font-bold">À explorer · aperçu du parcours</p>
+          <p>Retrouve les recherches liées à ton parcours.</p>
           {pending.some((task) => task.id === "housing-options") ? (
             <Link href="/rubriques/logement">Logement</Link>
           ) : (
