@@ -240,7 +240,7 @@ export function AssistantSearch() {
           </div>
         )}
         {storageWarning && <p role="status">Le stockage du navigateur est indisponible. L’historique reste accessible jusqu’au rechargement.</p>}
-        <div className="prompt-stickers" aria-label="Suggestions de questions">
+        <div className="prompt-stickers" role="group" aria-label="Suggestions de questions">
           {suggestions.map((suggestion) => (
             <button key={suggestion} type="button" disabled={busy} onClick={() => { void ask(suggestion); }}>{suggestion}</button>
           ))}
