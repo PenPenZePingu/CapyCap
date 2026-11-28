@@ -18,19 +18,36 @@ function validKey(value: string) {
   return /^[\w-]{43}$/.test(value) && Buffer.from(value, "base64url").toString("base64url") === value;
 }
 
+function required(name: string) {
+  const value = process.env[name];
+  if (!value?.trim()) throw new CanvaError(503, `Ajoute ${name} aux variables d’environnement Preview de Vercel, puis redéploie.`);
+  if (value !== value.trim()) throw new CanvaError(503, `Retire les espaces autour de ${name} dans Vercel, puis redéploie.`);
+  return value;
+}
+
+function secureUrl(name: string) {
+  const value = required(name);
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+    throw new CanvaError(503, `Vérifie que ${name} contient une URL HTTPS sans identifiants ni paramètres, puis redéploie.`);
+  return url;
+}
+
 function configuration() {
-  const clientId = process.env.CANVA_CLIENT_ID;
-  const clientSecret = process.env.CANVA_CLIENT_SECRET;
-  const owner = process.env.CANVA_OWNER_KEY;
-  const encrypted = process.env.CANVA_TOKEN_KEY;
-  const storeToken = process.env.CANVA_STORE_TOKEN;
-  const redirect = new URL(process.env.CANVA_REDIRECT_URI ?? "");
-  const store = new URL(process.env.CANVA_STORE_URL ?? "");
-  if (process.env.VERCEL_ENV === "production" || !clientId || !clientSecret || !owner || !encrypted || !storeToken ||
-      !validKey(owner) || !validKey(encrypted) || owner === encrypted ||
-      redirect.protocol !== "https:" || redirect.pathname !== callbackPath || redirect.search || redirect.hash ||
-      redirect.username || redirect.password ||
-      store.protocol !== "https:" || store.username || store.password || store.search || store.hash) throw new Error();
+  if (process.env.VERCEL_ENV === "production")
+    throw new CanvaError(503, "La connexion Canva est réservée à la Preview Vercel.");
+  const clientId = required("CANVA_CLIENT_ID");
+  const clientSecret = required("CANVA_CLIENT_SECRET");
+  const owner = required("CANVA_OWNER_KEY");
+  const encrypted = required("CANVA_TOKEN_KEY");
+  if (!validKey(owner)) throw new CanvaError(503, "CANVA_OWNER_KEY doit être une clé de 32 octets encodée en base64url, sans signe = final.");
+  if (!validKey(encrypted) || owner === encrypted)
+    throw new CanvaError(503, "CANVA_TOKEN_KEY doit être une clé distincte de 32 octets encodée en base64url, sans signe = final.");
+  const redirect = secureUrl("CANVA_REDIRECT_URI");
+  if (redirect.pathname !== callbackPath)
+    throw new CanvaError(503, "CANVA_REDIRECT_URI doit se terminer par /api/canva/callback.");
+  const store = secureUrl("CANVA_STORE_URL");
+  const storeToken = required("CANVA_STORE_TOKEN");
   return { clientId, clientSecret, owner, key: Buffer.from(encrypted, "base64url"), redirect, store, storeToken,
     namespace: "cappy:canva:" + digest(redirect.origin + "/" + clientId) + ":",
     ownerVersion: digest(owner) };
@@ -39,9 +56,7 @@ function configuration() {
 export type Config = ReturnType<typeof configuration>;
 
 export function getConfig(request: NextRequest) {
-  let config: Config;
-  try { config = configuration(); }
-  catch { throw new CanvaError(503, "La connexion Canva attend sa configuration serveur."); }
+  const config = configuration();
   if (request.headers.get("host") !== config.redirect.host) throw new CanvaError(404, "Cette adresse n’est pas configurée pour Canva.");
   return config;
 }
@@ -55,7 +70,11 @@ export async function redis<T>(config: Config, ...command: (string | number)[]):
     method: "POST",
     headers: { Authorization: "Bearer " + config.storeToken, "Content-Type": "application/json" },
     body: JSON.stringify(command), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6000),
+  }).catch(() => {
+    throw new CanvaError(503, "Le stockage Canva est inaccessible. Vérifie CANVA_STORE_URL et la disponibilité d’Upstash.");
   });
+  if (response.status === 401 || response.status === 403)
+    throw new CanvaError(503, "Upstash refuse l’accès au stockage Canva. Vérifie que CANVA_STORE_TOKEN est le jeton REST de la base configurée.");
   const data = await response.json().catch(() => null);
   if (!response.ok || !data || data.error || !Object.hasOwn(data, "result"))
     throw new CanvaError(503, "Le stockage Canva est momentanément indisponible.");

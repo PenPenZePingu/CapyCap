@@ -32,6 +32,7 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
   const [connection, setConnection] = useState<Connection>();
   const [items, setItems] = useState<Design[]>([]);
   const [next, setNext] = useState<string>();
+  const [unavailableReason, setUnavailableReason] = useState<string>();
   const [message, setMessage] = useState(outcome ? notices[outcome] : undefined);
   const [busy, setBusy] = useState(false);
 
@@ -47,6 +48,7 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
     try { current = await request<Connection>("connection"); }
     catch (error) {
       const status = error instanceof RequestError ? error.status : undefined;
+      setUnavailableReason(status === 503 && error instanceof RequestError ? error.message : undefined);
       if (status === 401) setMode("locked");
       else if (status === 404) setMode("wrong-host");
       else setMode("unavailable");
@@ -56,6 +58,7 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
       return;
     }
     setConnection(current);
+    setUnavailableReason(undefined);
     setMode("private");
     if (!current.connected) {
       setItems([]);
@@ -120,7 +123,7 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
       <div><strong>Adresse Preview incompatible avec Canva</strong><p>Ouvre CappyCap sur le domaine Preview enregistré dans l’URL de retour Canva.</p></div>
     </div>}
     {mode === "unavailable" && <div className="settings-card settings-account">
-      <div><strong>Intégration indisponible</strong><p>La connexion Canva attend sa configuration serveur ou le service est temporairement indisponible.</p></div>
+      <div role="status"><strong>Intégration indisponible</strong><p>{unavailableReason ?? "Le service Canva est temporairement indisponible."}</p></div>
       <button className="settings-connect" type="button" disabled={busy} onClick={() => void run(refresh)}>Vérifier</button>
     </div>}
     {mode === "locked" && <div className="settings-card settings-account">
