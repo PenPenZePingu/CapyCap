@@ -47,3 +47,9 @@ La session propriétaire expire après huit heures et le cookie contient seuleme
 Les lectures des sessions, tentatives et jetons sont effectuées sur le primaire Redis par `EVAL`. Une réplique en retard pourrait sinon renvoyer un jeton déjà renouvelé ou une session déjà fermée. Ce pilote possède une connexion par origine Preview et par client OAuth. Plusieurs sessions ouvertes avec la même clé propriétaire partagent cette connexion. Une ouverture à plusieurs utilisateurs exige une identité et un stockage séparés par utilisateur. [Cohérence Upstash](https://upstash.com/docs/redis/features/consistency) · [Routage des lectures par EVAL](https://upstash.com/blog/replicated-cache-backed-by-redis)
 
 Les redéploiements qui conservent le même domaine, le même client OAuth et la même clé de chiffrement retrouvent la connexion existante dans la même base Redis. Un changement de domaine Preview crée un espace de stockage distinct et nécessite de reconnecter Canva.
+
+## Identifier la bonne Preview
+
+Dans Vercel, ouvrir le dernier déploiement **Preview** de la branche `feature/cappycap-visual-redesign`, créé après l’ajout des variables. Une URL unique de déploiement continue d’afficher la version à laquelle elle est liée. Pour un callback stable, utiliser un domaine associé à la branche et accepté par Canva. Ce domaine doit être celui ouvert dans le navigateur, et l’URL de callback doit correspondre à `CANVA_REDIRECT_URI`. [Adresses Vercel](https://vercel.com/docs/deployments/generated-urls) · [Variables Vercel](https://vercel.com/docs/environment-variables)
+
+Dans la fiche Canva, le bouton grisé **Connecter** accompagné de la liste **Autorisations** correspond à l’écran qui précédait OAuth. La fiche actuelle affiche **Accès propriétaire** lorsque la configuration est prête, ou un message avec **Vérifier** lorsqu’une variable manque ou que le stockage est indisponible.
