@@ -28,7 +28,7 @@ const notices: Record<string, string> = {
 };
 
 export function CanvaSettings({ outcome }: { outcome?: string }) {
-  const [mode, setMode] = useState<"loading" | "locked" | "private" | "unavailable">("loading");
+  const [mode, setMode] = useState<"loading" | "locked" | "private" | "wrong-host" | "unavailable">("loading");
   const [connection, setConnection] = useState<Connection>();
   const [items, setItems] = useState<Design[]>([]);
   const [next, setNext] = useState<string>();
@@ -43,23 +43,26 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    let status: Connection;
-    try { status = await request<Connection>("connection"); }
+    let current: Connection;
+    try { current = await request<Connection>("connection"); }
     catch (error) {
-      setMode(error instanceof RequestError && error.status === 401 ? "locked" : "unavailable");
+      const status = error instanceof RequestError ? error.status : undefined;
+      if (status === 401) setMode("locked");
+      else if (status === 404) setMode("wrong-host");
+      else setMode("unavailable");
       setConnection(undefined);
       setItems([]);
       setNext(undefined);
       return;
     }
-    setConnection(status);
+    setConnection(current);
     setMode("private");
-    if (!status.connected) {
+    if (!current.connected) {
       setItems([]);
       setNext(undefined);
       return;
     }
-    if (status.read) {
+    if (current.read) {
       try { await load(); }
       catch (error) {
         setMessage(error instanceof Error ? error.message : "Impossible de lire les designs.");
@@ -113,6 +116,9 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
   return <>
     {message && <p className="settings-lead" role="status">{message}</p>}
     {mode === "loading" && <p role="status">Vérification de la connexion…</p>}
+    {mode === "wrong-host" && <div className="settings-card settings-account" role="status">
+      <div><strong>Adresse Preview incompatible avec Canva</strong><p>Ouvre CappyCap sur le domaine Preview enregistré dans l’URL de retour Canva.</p></div>
+    </div>}
     {mode === "unavailable" && <div className="settings-card settings-account">
       <div><strong>Intégration indisponible</strong><p>La connexion Canva attend sa configuration serveur ou le service est temporairement indisponible.</p></div>
       <button className="settings-connect" type="button" disabled={busy} onClick={() => void run(refresh)}>Vérifier</button>
