@@ -6,11 +6,15 @@ export type ResumeStyle = {
 };
 
 export const initialResumeStyle: ResumeStyle = {
-  preset: "Professionnel", instructions: "", colors: [], columns: 1, pages: 1, language: "fr", photo: false, ats: false, target: "",
+  preset: "Professionnel", instructions: "", colors: [], columns: 2, pages: 1, language: "fr", photo: false, ats: false, target: "",
 };
 
+export type ResumeEntry = { heading: string; detail: string; lines: string[] };
+export const resumeLayouts = ["editorial", "timeline", "minimal", "sidebar"] as const;
+export type ResumeVisual = { layout: typeof resumeLayouts[number]; colors: string[]; decoration: "none" | "light" | "bold"; scale: "compact" | "regular" | "large" };
+
 export type ResumeCopy = {
-  title: string; sections: { title: string; lines: string[] }[]; missing: string[];
+  title: string; headline: string; contact: string[]; sections: { key: string; title: string; entries: ResumeEntry[] }[]; missing: string[];
 };
 
 export type DesignStep =

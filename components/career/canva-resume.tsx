@@ -44,7 +44,10 @@ async function verifyPdf(blob: Blob, draft: Draft) {
   if (pages !== draft.pages) throw new Error(`Canva a produit ${pages} page(s) au lieu de ${draft.pages}. Demande une mise en page plus adaptée.`);
   const document = normalize(text);
   if (document.length < 25) throw new Error("Le PDF ne contient pas assez de texte sélectionnable.");
-  const facts = [...draft.copy.sections.flatMap((section) => section.lines)];
+  const facts = [
+    ...draft.copy.contact,
+    ...draft.copy.sections.flatMap((section) => section.entries.flatMap(({ heading, detail, lines }) => [heading, detail, ...lines])),
+  ].filter(Boolean);
   if (draft.copy.title !== "CV") facts.unshift(draft.copy.title);
   const missing = facts.filter((fact) => !document.includes(normalize(fact)));
   if (missing.length) throw new Error(`Le PDF Canva omet ou reformule ${missing.length} passage(s) vérifiés. Demande à Cappy de conserver le texte mot pour mot.`);
@@ -111,12 +114,12 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
   async function generate(item: Draft, action: "create" | "poll" | "export", signal: AbortSignal) {
     setPending({ draft: item, stage: action });
     if (action !== "export") {
-      setStage("Création du design dans Canva");
+      setStage("Composition de la maquette graphique");
       let step = await (await send(action, { id: item.id }, signal)).json() as DesignStep;
       let waitBudget = 120;
       for (let attempt = 0; attempt < 8 && step.stage === "pending" && step.wait < waitBudget; attempt++) {
         setPending({ draft: item, stage: "poll" });
-        setStage("Canva prépare le design");
+        setStage("Canva importe les formes et blocs de texte");
         waitBudget -= step.wait;
         await delay(step.wait, signal);
         step = await (await send("poll", { id: item.id }, signal)).json() as DesignStep;
@@ -217,12 +220,19 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
         <summary>Relire le texte préparé</summary>
         <div className={styles.documentPreview}>
           <h3>{draft.copy.title}</h3>
-          {draft.copy.sections.map((section) => <div key={section.title}><h4>{section.title}</h4>
-            <ul>{section.lines.map((line) => <li key={line}>{line}</li>)}</ul></div>)}
+          {draft.copy.headline && <p>{draft.copy.headline}</p>}
+          {draft.copy.contact.length > 0 && <p>{draft.copy.contact.join(" · ")}</p>}
+          {draft.copy.sections.map((section) => <div key={section.key} className={styles.stack}>
+            <h4>{section.title}</h4>
+            {section.entries.map((entry) => <div key={entry.heading + entry.detail}>
+              <strong>{entry.heading}</strong>{entry.detail && <p>{entry.detail}</p>}
+              {entry.lines.length > 0 && <ul>{entry.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+            </div>)}
+          </div>)}
           {draft.copy.missing.length > 0 && <p>À compléter si disponible · {draft.copy.missing.join(", ")}</p>}
         </div>
         <button type="button" className={styles.primary} disabled={busy || Boolean(pending)}
-          onClick={() => void run((signal) => generate(draft, "create", signal))}>Envoyer ce texte à Canva et créer le CV</button>
+          onClick={() => void run((signal) => generate(draft, "create", signal))}>Créer la maquette éditable dans Canva</button>
       </details>}
       {pending && !busy && <button type="button" onClick={() => void run((signal) => generate(pending.draft, pending.stage, signal))}>
         {pending.stage === "export" ? "Reprendre l’export PDF" : "Reprendre la création"}
