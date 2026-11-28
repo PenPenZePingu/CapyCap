@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Bookmark, BriefcaseBusiness, ChevronDown, Compass, FileText, House, Menu, MessageCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { sections } from "../lib/sections";
+import { SettingsButton } from "./settings-panel";
 import { AnimatedLink } from "./animated-link";
 
 const mainLinks = [
@@ -68,7 +69,7 @@ export function AnimatedNav() {
   }
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 850px)");
+    const desktop = window.matchMedia("(min-width: 1024px)");
 
     function onDesktop(event: MediaQueryListEvent) {
       if (event.matches) closeDrawer();
@@ -110,6 +111,7 @@ export function AnimatedNav() {
               <div className="pop-dropdown"><SectionLinks pathname={pathname} close={closeDropdown} /></div>
             </details>
           </nav>
+          <SettingsButton iconOnly />
           <button className="pop-menu-trigger icon-button" type="button" aria-label="Ouvrir le menu"
             aria-haspopup="dialog" aria-controls="menu-mobile" onClick={() => drawer.current?.showModal()}>
             <Menu size={23} aria-hidden="true" />

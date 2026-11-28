@@ -95,7 +95,7 @@
 .mobile-drawer::backdrop { background: #241a36a3; }
 .pop-drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-@media (min-width: 850px) {
+@media (min-width: 1024px) {
   .pop-desktop-nav { display: flex; align-items: center; gap: clamp(2px, .65vw, 9px); }
   .pop-menu-trigger { display: none; }
 }

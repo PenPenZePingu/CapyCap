@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
+import { readPreference, usePreference, writePreference } from "../lib/preferences";
 
 const soundFiles = {
   sent: "/capy/sounds/message-envoye.wav",
@@ -8,35 +9,6 @@ const soundFiles = {
 } as const;
 
 type ChatSound = keyof typeof soundFiles;
-
-const preferenceKey = "cappycap.chat-sounds";
-const preferenceChanged = "cappycap:chat-sounds";
-let sessionPreference = true;
-
-function soundsEnabled() {
-  try {
-    return localStorage.getItem(preferenceKey) !== "off";
-  } catch {
-    return sessionPreference;
-  }
-}
-
-function subscribe(notify: () => void) {
-  window.addEventListener(preferenceChanged, notify);
-  window.addEventListener("storage", notify);
-  return () => {
-    window.removeEventListener(preferenceChanged, notify);
-    window.removeEventListener("storage", notify);
-  };
-}
-
-function setSoundsEnabled(enabled: boolean) {
-  sessionPreference = enabled;
-  try {
-    localStorage.setItem(preferenceKey, enabled ? "on" : "off");
-  } catch { /* The mute control still applies in this tab. */ }
-  window.dispatchEvent(new Event(preferenceChanged));
-}
 
 type SoundPlayer = {
   context: AudioContext;
@@ -54,7 +26,7 @@ function loadClip(player: SoundPlayer, kind: ChatSound) {
 }
 
 export function useChatSounds() {
-  const enabled = useSyncExternalStore(subscribe, soundsEnabled, () => true);
+  const enabled = usePreference("sounds");
   const player = useRef<SoundPlayer | null>(null);
 
   useEffect(() => () => {
@@ -62,8 +34,15 @@ export function useChatSounds() {
     player.current = null;
   }, []);
 
+  useEffect(() => {
+    if (!enabled && player.current) {
+      void player.current.context.close().catch(() => undefined);
+      player.current = null;
+    }
+  }, [enabled]);
+
   function play(kind: ChatSound) {
-    if (!soundsEnabled() || typeof AudioContext === "undefined") return;
+    if (!readPreference("sounds") || typeof AudioContext === "undefined") return;
     try {
       const audio = player.current ??= { context: new AudioContext(), clips: {} };
       // The send gesture unlocks audio before the streamed response arrives.
@@ -71,7 +50,7 @@ export function useChatSounds() {
       const clip = loadClip(audio, kind);
       if (kind === "sent") void loadClip(audio, "reply").catch(() => undefined);
       void Promise.all([ready, clip]).then(([, buffer]) => {
-        if (player.current !== audio || !soundsEnabled() || audio.context.state !== "running") return;
+        if (player.current !== audio || !readPreference("sounds") || audio.context.state !== "running") return;
         const source = audio.context.createBufferSource();
         source.buffer = buffer;
         source.connect(audio.context.destination);
@@ -80,5 +59,5 @@ export function useChatSounds() {
     } catch { /* Audio availability must not interrupt the conversation. */ }
   }
 
-  return { enabled, setEnabled: setSoundsEnabled, play };
+  return { enabled, setEnabled: (value: boolean) => writePreference("sounds", value), play };
 }

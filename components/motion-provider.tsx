@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { decorativeMotionAllowed, subscribeToMotionPreference } from "../lib/preferences";
 import { sectionArtwork } from "../lib/capy-sections";
 import { liquidTiming } from "../lib/liquid-motion";
 import { LiquidPageTransition, type LiquidPhase } from "./liquid-page-transition";
@@ -19,7 +20,7 @@ type Transition = {
 };
 
 const NavigationContext = createContext<RequestNavigation>(() => false);
-const reducedMotion = "(prefers-reduced-motion: reduce)";
+
 
 function routeAccent(path: string) {
   if (path === "/") return "lavender";
@@ -87,7 +88,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   }, [finish]);
 
   const request = useCallback<RequestNavigation>((href, options) => {
-    if (!href.startsWith("/") || href.startsWith("//") || window.matchMedia(reducedMotion).matches) return false;
+    if (!href.startsWith("/") || href.startsWith("//") || !decorativeMotionAllowed()) return false;
     const target = new URL(href, window.location.origin);
     if (target.pathname === window.location.pathname) return false;
     if (active.current) return true;
@@ -99,8 +100,6 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   }, [begin, router]);
 
   useEffect(() => {
-    const motion = window.matchMedia(reducedMotion);
-
     function skip() {
       if (!active.current) return;
       const navigate = active.current.navigate;
@@ -110,7 +109,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 
     function followHistory() {
       const to = window.location.pathname;
-      if (to === currentPath.current || motion.matches) {
+      if (to === currentPath.current || !decorativeMotionAllowed()) {
         if (active.current) finish(false);
       } else {
         begin(to);
@@ -121,17 +120,17 @@ export function MotionProvider({ children }: { children: ReactNode }) {
       if (event.key === "Escape" && active.current) skip();
     }
 
-    function onPreferenceChange(event: MediaQueryListEvent) {
-      if (event.matches) skip();
+    function onPreferenceChange() {
+      if (!decorativeMotionAllowed()) skip();
     }
 
     window.addEventListener("popstate", followHistory, true);
     window.addEventListener("keydown", useKeyboard);
-    motion.addEventListener("change", onPreferenceChange);
+    const unsubscribe = subscribeToMotionPreference(onPreferenceChange);
     return () => {
       window.removeEventListener("popstate", followHistory, true);
       window.removeEventListener("keydown", useKeyboard);
-      motion.removeEventListener("change", onPreferenceChange);
+      unsubscribe();
       window.clearTimeout(timer.current);
     };
   }, [begin, finish]);
