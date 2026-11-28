@@ -6,22 +6,27 @@ export async function readCvPdf(file: File) {
   if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") throw new Error("Choisis un fichier PDF.");
   const data = new Uint8Array(await file.arrayBuffer());
   if (new TextDecoder().decode(data.subarray(0, 5)) !== "%PDF-") throw new Error("Le fichier ne contient pas un PDF valide.");
+  const result = await extractPdfText(data, 20, 6500);
+  const value = result.text.replace(/[^\S\n]+/g, " ").trim();
+  if (value.length < 10) throw new Error("Ce PDF ne contient pas de texte lisible. Colle le texte de ton CV ou renseigne le profil à la main.");
+  return value;
+}
+
+export async function extractPdfText(data: Uint8Array, maxPages: number, maxCharacters: number) {
   const pdf = await import("pdfjs-dist");
   pdf.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const loading = pdf.getDocument({ data, disableFontFace: true, useSystemFonts: false, useWasm: false });
   try {
     const document = await loading.promise;
-    if (document.numPages > 20) throw new Error("Le PDF dépasse la limite de 20 pages.");
+    if (document.numPages > maxPages) throw new Error(`Le PDF dépasse la limite de ${maxPages} pages.`);
     const content: string[] = [];
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
       const page = await document.getPage(pageNumber);
       const { items } = await page.getTextContent();
       content.push(items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join(""));
-      if (content.join("\n").length >= 6500) break;
+      if (content.join("\n").length >= maxCharacters) break;
     }
-    const value = content.join("\n").replace(/[^\S\n]+/g, " ").trim().slice(0, 6500);
-    if (value.length < 10) throw new Error("Ce PDF ne contient pas de texte lisible. Colle le texte de ton CV ou renseigne le profil à la main.");
-    return value;
+    return { text: content.join("\n").slice(0, maxCharacters), pages: document.numPages };
   } finally { await loading.destroy().catch(() => undefined); }
 }
 

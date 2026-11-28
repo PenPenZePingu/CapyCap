@@ -142,3 +142,6 @@
   .waiting,.offer,.task input[type="checkbox"]:checked { animation: none; }
   .front,.root .launch { transition: none; }
 }
+
+.resumeColor { width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid currentColor; flex: none; }
+.resumePreview { width: 100%; height: clamp(22rem, 72vh, 55rem); border: var(--capy-outline); border-radius: 1rem; background: var(--paper); }

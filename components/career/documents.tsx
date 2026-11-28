@@ -10,15 +10,15 @@ import { deletePdf, downloadBlob, loadPdf, pdfFilename, putPdf, readCvPdf, rende
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { saveDocument, updateWorkspace, type Application, type CareerDocument, type DocumentKind, type Draft, type Version } from "../../lib/personal/workspace";
 import { PersonalTransfer } from "./personal-transfer";
+import { CanvaResume } from "./canva-resume";
 import styles from "./career.module.css";
 
 const createLayout: Draft = { language: "fr", template: "compact", tone: "formal", title: "", motivation: "", sections: [] };
 
-function ProfileEditor({ initialText }: { initialText?: string }) {
+function ProfileEditor({ initialText, source, setSource }: { initialText?: string; source: string; setSource: (value: string) => void }) {
   const state = useWorkspace();
   const [editing, setEditing] = useState<CareerProfile | null>(null);
   const profile = editing ?? state.profile;
-  const [source, setSource] = useState(initialText ?? "");
   const [consent, setConsent] = useState(false);
   const [proposals, setProposals] = useState<{ field: ProfileField; quote: string; checked: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -34,6 +34,14 @@ function ProfileEditor({ initialText }: { initialText?: string }) {
   function save(profile: CareerProfile) {
     if (updateWorkspace((old) => ({ ...old, profile }))) { setEditing(null); setMessage("Profil enregistré."); }
   }
+  function importPdf(file: File) {
+    void run(async () => {
+      setSource(await readCvPdf(file));
+      setProposals([]);
+      setConsent(false);
+      setMessage("Texte extrait. Relis-le avant de l’analyser.");
+    });
+  }
   return <section className={styles.panel} aria-labelledby="career-profile-title">
     <h2 id="career-profile-title">Mon profil</h2>
     <p>Renseigne les faits à utiliser dans tes candidatures. Les coordonnées restent dans ce navigateur.</p>
@@ -48,13 +56,20 @@ function ProfileEditor({ initialText }: { initialText?: string }) {
         <button type="button" onClick={() => { if (window.confirm("Effacer les informations du profil ?")) save({}); }}>Effacer mon profil</button></div>
     </form>
     <details open={Boolean(initialText) || undefined}><summary>Décrire mon parcours ou importer un CV</summary>
-      <div className={styles.stack}>
+      <div className={styles.stack} onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }} onDrop={(event) => {
+        const file = event.dataTransfer.files[0];
+        if (!file) return;
+        event.preventDefault();
+        importPdf(file);
+      }}>
         <div className={styles.row}><button type="button" disabled={busy} onClick={() => reader.current?.click()}>
-          <FileUp size={17} /> Importer un CV PDF</button><span>Lecture dans le navigateur · 8 Mo · 20 pages</span></div>
+          <FileUp size={17} /> Importer un CV PDF</button><span>Ou déposer le PDF ici · 8 Mo · 20 pages</span></div>
         <input aria-label="Importer un fichier PDF" ref={reader} hidden type="file" accept=".pdf,application/pdf"
           onChange={(event) => {
             const file = event.currentTarget.files?.[0]; event.currentTarget.value = "";
-            if (file) void run(async () => { setSource(await readCvPdf(file)); setProposals([]); setConsent(false); setMessage("Texte extrait. Relis-le avant de l’analyser."); });
+            if (file) importPdf(file);
           }} />
         <label>Texte à relire<textarea value={source} maxLength={6500} rows={7} onChange={(event) => {
           setSource(event.target.value); setProposals([]); setConsent(false);
@@ -95,6 +110,8 @@ export function Documents({ selected, editor, kind, open, selectApplication, pro
   selectApplication: (id: string) => void; profileText?: string;
 }) {
   const state = useWorkspace();
+  const [sourceEdit, setSourceEdit] = useState<{ seed?: string; value: string }>();
+  const source = sourceEdit && sourceEdit.seed === profileText ? sourceEdit.value : profileText ?? "";
   const [layout, setLayout] = useState<Draft | null>(null);
   const settings = layout ?? editor?.draft ?? createLayout;
   const [consent, setConsent] = useState(false);
@@ -178,7 +195,10 @@ export function Documents({ selected, editor, kind, open, selectApplication, pro
   }
 
   return <div className={styles.stack}>
-    <ProfileEditor key={profileText ?? "profile"} initialText={profileText} />
+    <ProfileEditor key={profileText ?? "profile"} initialText={profileText} source={source}
+      setSource={(value) => setSourceEdit({ seed: profileText, value })} />
+    <CanvaResume source={source} profile={state.profile}
+      target={application ? application.offer.title + " · " + application.offer.employer : undefined} />
     <section className={styles.panel} id="career-documents" aria-labelledby="career-documents-title">
       <h2 id="career-documents-title">Mes documents</h2>
       <p>Les brouillons et les versions PDF restent disponibles dans ce navigateur et à cette adresse CapyCap.</p>
