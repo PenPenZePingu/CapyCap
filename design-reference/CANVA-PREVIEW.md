@@ -19,8 +19,8 @@ Créer ces variables pour l’environnement **Preview** de cette branche et rela
 | `CANVA_REDIRECT_URI` | URL de retour enregistrée dans Canva, à l’identique, avec `/api/canva/callback`. |
 | `CANVA_OWNER_KEY` | Clé propriétaire aléatoire générée en local. C’est celle à saisir dans la fiche Canva de CappyCap. |
 | `CANVA_TOKEN_KEY` | Deuxième clé aléatoire, indépendante. Elle chiffre les jetons et les tentatives OAuth. |
-| `CANVA_STORE_URL` | URL HTTPS d’un stockage Redis persistant avec API REST acceptant les commandes en tableau JSON. |
-| `CANVA_STORE_TOKEN` | Jeton serveur pour ce stockage. Le service doit prendre en charge `GET`, `SET NX EX`, `DEL` et `EVAL`. |
+| `CANVA_STORE_URL` | URL HTTPS affichée dans **Connection → REST API** de la base Upstash. Copier l’URL seule, sans identifiants ni paramètres. |
+| `CANVA_STORE_TOKEN` | Jeton REST avec accès en écriture de la même base Upstash. |
 
 Générer séparément les deux clés avec la commande suivante et les conserver dans un gestionnaire de secrets. La changer pour `CANVA_OWNER_KEY` invalide les sessions en cours. Une rotation de `CANVA_TOKEN_KEY` nécessite un retrait ou une migration des jetons existants avant remplacement. [Format de l’API Redis REST](https://upstash.com/docs/redis/features/restapi)
 
