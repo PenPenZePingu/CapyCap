@@ -1,6 +1,6 @@
 # Connexion Canva personnelle
 
-Cette connexion est réservée à la Preview de la branche `feature/cappycap-visual-redesign`. Dans Canva Developers, ouvrir l’application qui agit au nom d’un utilisateur et ajouter le callback du domaine stable de la Preview dans **Outside Canva → Redirect URLs**.
+Pour la Preview de la branche `feature/cappycap-visual-redesign`, ouvrir l’application dans Canva Developers et ajouter le callback du domaine stable dans **Outside Canva → Redirect URLs**.
 
 ```text
 https://cappycap-canva-preview.vercel.app/api/canva/callback
@@ -55,3 +55,9 @@ Dans Vercel, ouvrir le dernier déploiement **Preview** de la branche `feature/c
 Dans la fiche Canva, le bouton grisé **Connecter** accompagné de la liste **Autorisations** correspond à l’écran qui précédait OAuth. La fiche actuelle affiche **Accès propriétaire** lorsque la configuration est prête, ou un message avec **Vérifier** lorsqu’une variable manque ou que le stockage est indisponible.
 
 Après une modification du callback, enregistrer l’URL complète dans Canva Developers et dans la variable Preview `CANVA_REDIRECT_URI`, puis redéployer la branche. Pour tester la connexion, ouvrir la racine du domaine configuré dans Canva et passer par la fiche **Paramètres → Applications connectées → Canva**.
+
+## Activer Canva en Production
+
+Conserver le callback Preview et ajouter `https://capy-cap.vercel.app/api/canva/callback` comme deuxième URL dans Canva Developers. Créer les variables du tableau dans l’environnement **Production** de Vercel, avec ce nouveau callback. Générer des clés `CANVA_OWNER_KEY` et `CANVA_TOKEN_KEY` distinctes des clés Preview. Ajouter `CANVA_ENABLE_PRODUCTION=true`, puis relancer le déploiement de Production.
+
+Ouvrir le site public et connecter Canva dans la fiche Paramètres avec la clé propriétaire de Production. La connexion est propre au domaine et les jetons Preview restent dans leur espace Redis. Un visiteur sans session propriétaire reçoit une réponse 401 et ne peut ni consulter les designs ni lancer une autorisation Canva.

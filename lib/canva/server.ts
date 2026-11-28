@@ -20,7 +20,8 @@ function validKey(value: string) {
 
 function required(name: string) {
   const value = process.env[name];
-  if (!value?.trim()) throw new CanvaError(503, `Ajoute ${name} aux variables d’environnement Preview de Vercel, puis redéploie.`);
+  const environment = process.env.VERCEL_ENV === "production" ? "Production" : "Preview";
+  if (!value?.trim()) throw new CanvaError(503, `Ajoute ${name} aux variables d’environnement ${environment} de Vercel, puis redéploie.`);
   if (value !== value.trim()) throw new CanvaError(503, `Retire les espaces autour de ${name} dans Vercel, puis redéploie.`);
   return value;
 }
@@ -34,8 +35,8 @@ function secureUrl(name: string) {
 }
 
 function configuration() {
-  if (process.env.VERCEL_ENV === "production")
-    throw new CanvaError(503, "La connexion Canva est réservée à la Preview Vercel.");
+  if (process.env.VERCEL_ENV === "production" && process.env.CANVA_ENABLE_PRODUCTION !== "true")
+    throw new CanvaError(503, "La connexion Canva est disponible sur la Preview. Elle attend son activation en Production.");
   const clientId = required("CANVA_CLIENT_ID");
   const clientSecret = required("CANVA_CLIENT_SECRET");
   const owner = required("CANVA_OWNER_KEY");

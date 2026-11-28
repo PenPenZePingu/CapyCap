@@ -120,7 +120,7 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
     {message && <p className="settings-lead" role="status">{message}</p>}
     {mode === "loading" && <p role="status">Vérification de la connexion…</p>}
     {mode === "wrong-host" && <div className="settings-card settings-account" role="status">
-      <div><strong>Adresse Preview incompatible avec Canva</strong><p>Ouvre CappyCap sur le domaine Preview enregistré dans l’URL de retour Canva.</p></div>
+      <div><strong>Adresse incompatible avec Canva</strong><p>Ouvre CappyCap sur le domaine enregistré dans l’URL de retour Canva.</p></div>
     </div>}
     {mode === "unavailable" && <div className="settings-card settings-account">
       <div role="status"><strong>Intégration indisponible</strong><p>{unavailableReason ?? "Le service Canva est temporairement indisponible."}</p></div>
