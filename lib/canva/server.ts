@@ -1,0 +1,152 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+
+export const listScope = "design:meta:read";
+export const createScope = "design:content:write";
+const sessionCookie = "__Host-cappy-canva";
+const sessionSeconds = 28800;
+const callbackPath = "/api/canva/callback";
+
+export class CanvaError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+export function secret() { return randomBytes(32).toString("base64url"); }
+export function digest(value: string) { return createHash("sha256").update(value).digest("base64url"); }
+
+function validKey(value: string) {
+  return /^[\w-]{43}$/.test(value) && Buffer.from(value, "base64url").toString("base64url") === value;
+}
+
+function configuration() {
+  const clientId = process.env.CANVA_CLIENT_ID;
+  const clientSecret = process.env.CANVA_CLIENT_SECRET;
+  const owner = process.env.CANVA_OWNER_KEY;
+  const encrypted = process.env.CANVA_TOKEN_KEY;
+  const storeToken = process.env.CANVA_STORE_TOKEN;
+  const redirect = new URL(process.env.CANVA_REDIRECT_URI ?? "");
+  const store = new URL(process.env.CANVA_STORE_URL ?? "");
+  if (process.env.VERCEL_ENV === "production" || !clientId || !clientSecret || !owner || !encrypted || !storeToken ||
+      !validKey(owner) || !validKey(encrypted) || owner === encrypted ||
+      redirect.protocol !== "https:" || redirect.pathname !== callbackPath || redirect.search || redirect.hash ||
+      redirect.username || redirect.password ||
+      store.protocol !== "https:" || store.username || store.password || store.search || store.hash) throw new Error();
+  return { clientId, clientSecret, owner, key: Buffer.from(encrypted, "base64url"), redirect, store, storeToken,
+    namespace: "cappy:canva:" + digest(redirect.origin + "/" + clientId) + ":",
+    ownerVersion: digest(owner) };
+}
+
+export type Config = ReturnType<typeof configuration>;
+
+export function getConfig(request: NextRequest) {
+  let config: Config;
+  try { config = configuration(); }
+  catch { throw new CanvaError(503, "La connexion Canva attend sa configuration serveur."); }
+  if (request.headers.get("host") !== config.redirect.host) throw new CanvaError(404, "Cette adresse n’est pas configurée pour Canva.");
+  return config;
+}
+
+export function sameOrigin(request: NextRequest, config: Config) {
+  if (request.headers.get("origin") !== config.redirect.origin) throw new CanvaError(403, "Origine non autorisée.");
+}
+
+export async function redis<T>(config: Config, ...command: (string | number)[]): Promise<T> {
+  const response = await fetch(config.store, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + config.storeToken, "Content-Type": "application/json" },
+    body: JSON.stringify(command), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || data.error || !Object.hasOwn(data, "result"))
+    throw new CanvaError(503, "Le stockage Canva est momentanément indisponible.");
+  return data.result as T;
+}
+
+export function seal(config: Config, purpose: string, data: object) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", config.key, nonce);
+  cipher.setAAD(Buffer.from(config.namespace + purpose));
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(data), "utf8"), cipher.final()]);
+  return Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString("base64url");
+}
+
+export function unseal<T>(config: Config, purpose: string, data: string): T {
+  const bytes = Buffer.from(data, "base64url");
+  const decipher = createDecipheriv("aes-256-gcm", config.key, bytes.subarray(0, 12));
+  decipher.setAAD(Buffer.from(config.namespace + purpose));
+  decipher.setAuthTag(bytes.subarray(12, 28));
+  return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")) as T;
+}
+
+export async function requestObject(request: NextRequest): Promise<Record<string, unknown>> {
+  if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json" || !request.body)
+    throw new CanvaError(400, "Requête invalide.");
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 2048) throw new Error();
+      text += decoder.decode(value, { stream: true });
+    }
+    const body = JSON.parse(text + decoder.decode());
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
+    return body;
+  } catch { throw new CanvaError(400, "Requête invalide."); }
+  finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
+}
+
+function sessionStoreKey(config: Config, id: string) { return config.namespace + "session:" + digest(id); }
+
+export async function getSession(request: NextRequest, config: Config) {
+  const id = request.cookies.get(sessionCookie)?.value;
+  if (!id || !validKey(id)) return null;
+  const saved = await redis<string | null>(config, "GET", sessionStoreKey(config, id));
+  return saved === config.ownerVersion ? id : null;
+}
+
+export async function requireSession(request: NextRequest, config: Config) {
+  const id = await getSession(request, config);
+  if (!id) throw new CanvaError(401, "Ouvre une session propriétaire.");
+  return id;
+}
+
+const bumpLimit = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]); end; return n";
+
+export async function login(request: NextRequest, config: Config) {
+  const body = await requestObject(request);
+  const key = typeof body.key === "string" ? body.key : "";
+  if (!validKey(key) || !timingSafeEqual(Buffer.from(digest(key)), Buffer.from(config.ownerVersion))) {
+    const attempts = await redis<number>(config, "EVAL", bumpLimit, 1, config.namespace + "login:failed", 300);
+    throw new CanvaError(attempts > 10 ? 429 : 401,
+      attempts > 10 ? "Trop de tentatives. Réessaie dans quelques minutes." : "Clé propriétaire incorrecte.");
+  }
+  const old = request.cookies.get(sessionCookie)?.value;
+  if (old && validKey(old)) await redis(config, "DEL", sessionStoreKey(config, old));
+  const id = secret();
+  await redis(config, "SET", sessionStoreKey(config, id), config.ownerVersion, "EX", sessionSeconds);
+  const response = json({ owner: true });
+  response.cookies.set(sessionCookie, id, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: sessionSeconds });
+  return response;
+}
+
+export async function logout(request: NextRequest, config: Config) {
+  const id = await getSession(request, config);
+  if (id) await redis(config, "DEL", sessionStoreKey(config, id));
+  const response = json({ owner: false });
+  response.cookies.set(sessionCookie, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+  return response;
+}
+
+export function json(body: object, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+}
+
+export function failure(error: unknown) {
+  return error instanceof CanvaError ? json({ error: error.message }, error.status)
+    : json({ error: "Le service Canva est momentanément indisponible." }, 503);
+}

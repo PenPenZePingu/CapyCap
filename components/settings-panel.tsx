@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useDecorativeMotion, usePreference, writePreference, type Preference } from "../lib/preferences";
 
+import { CanvaSettings } from "./canva-settings";
+
 const services = {
   gmail: {
     name: "Gmail", icon: Mail,
@@ -78,8 +80,8 @@ function PreferenceRow({ entry }: { entry: (typeof preferences)[number] }) {
   </label>;
 }
 
-function SettingsDialog({ close }: { close: () => void }) {
-  const [page, setPage] = useState<Page>("general");
+function SettingsDialog({ close, canvaOutcome }: { close: () => void; canvaOutcome?: string }) {
+  const [page, setPage] = useState<Page>(canvaOutcome ? "canva" : "general");
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const content = useRef<HTMLElement>(null);
@@ -134,24 +136,24 @@ function SettingsDialog({ close }: { close: () => void }) {
             <div className="settings-card">{Object.entries(services).map(([id, entry]) => (
               <button type="button" className="settings-row settings-service" key={id} onClick={() => setPage(id as Service)}>
                 <span className="settings-service-icon"><entry.icon size={21} aria-hidden="true" /></span>
-                <span><strong>{entry.name}</strong><small>Intégration indisponible</small></span>
+                <span><strong>{entry.name}</strong><small>{id === "canva" ? "Accès propriétaire" : "Intégration indisponible"}</small></span>
                 <ChevronRight size={19} aria-hidden="true" />
               </button>
             ))}</div>
           </>}
           {service && <>
             <p className="settings-lead">{service.purpose}</p>
-            <div className="settings-card settings-account">
+            {page === "canva" ? <CanvaSettings outcome={canvaOutcome} /> : <div className="settings-card settings-account">
               <div><strong>Intégration indisponible</strong><p>La connexion requiert un compte CappyCap et un stockage sécurisé des autorisations côté serveur.</p></div>
               <button className="settings-connect" type="button" disabled>Connecter <ArrowRight size={17} aria-hidden="true" /></button>
-            </div>
-            <h3>Autorisations</h3>
+            </div>}
+            {page !== "canva" && <><h3>Autorisations</h3>
             <div className="settings-card">{service.permissions.map(([name, description, scope]) => (
               <label className="settings-row" key={name}>
                 <span><strong>{name}</strong><small>{description}</small>{scope && <code>{scope}</code>}</span>
                 <input className="settings-switch" type="checkbox" role="switch" aria-label={name} checked={false} disabled />
               </label>
-            ))}</div>
+            ))}</div></>}
           </>}
         </div>
       </section>
@@ -163,14 +165,28 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const animated = useDecorativeMotion();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const [outcome, setOutcome] = useState<string>();
 
-  return <SettingsContext.Provider value={(button) => { trigger.current = button; setOpen(true); }}>
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("canva");
+    if (!result || !["connected", "refused", "failed", "session"].includes(result)) return;
+    const task = requestAnimationFrame(() => {
+      url.searchParams.delete("canva");
+      window.history.replaceState(window.history.state, "", url);
+      setOutcome(result);
+      setOpen(true);
+    });
+    return () => cancelAnimationFrame(task);
+  }, []);
+
+  return <SettingsContext.Provider value={(button) => { trigger.current = button; setOutcome(undefined); setOpen(true); }}>
     <div className="app-shell" data-animations={animated ? "on" : "off"}>{children}</div>
     <AnimatePresence onExitComplete={() => {
       const target = trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLButtonElement>(".settings-trigger");
       target?.focus({ preventScroll: true });
     }}>
-      {open && <SettingsDialog close={() => setOpen(false)} />}
+      {open && <SettingsDialog close={() => setOpen(false)} canvaOutcome={outcome} />}
     </AnimatePresence>
   </SettingsContext.Provider>;
 }
