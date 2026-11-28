@@ -1,11 +1,13 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
+import { useDecorativeMotion } from "../lib/preferences";
 import { useState } from "react";
 
 const line = "CAPPYCAP  ·  TROUVE TON CAP  ·  TES PROJETS  ·  TES OPPORTUNITÉS  ·";
 
 export function MarqueeBanner() {
+  const animated = useDecorativeMotion();
   const [paused, setPaused] = useState(false);
 
   return (
@@ -20,10 +22,10 @@ export function MarqueeBanner() {
           ))}
         </div>
       </div>
-      <button type="button" className="marquee-control" aria-label={paused ? "Relancer le bandeau" : "Mettre le bandeau en pause"}
+      {animated && <button type="button" className="marquee-control" aria-label={paused ? "Relancer le bandeau" : "Mettre le bandeau en pause"}
         onClick={() => setPaused((previous) => !previous)}>
         {paused ? <Play size={19} aria-hidden="true" /> : <Pause size={19} aria-hidden="true" />}
-      </button>
+      </button>}
     </div>
   );
 }

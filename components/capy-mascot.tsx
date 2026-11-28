@@ -1,5 +1,6 @@
 "use client";
 
+import { useDecorativeMotion } from "../lib/preferences";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { resolveCapyAsset, type CapyAnimationName, type CapyMood, type CapyRole } from "../lib/capy-assets";
@@ -16,7 +17,8 @@ type MascotProps = {
 
 function CapyMedia({ asset, alt, eager }: { asset: ReturnType<typeof resolveCapyAsset>; alt: string; eager: boolean }) {
   const [ended, setEnded] = useState(false);
-  const motion = asset.motion;
+  const animated = useDecorativeMotion();
+  const motion = animated ? asset.motion : undefined;
   const durationMs = motion?.durationMs;
 
   useEffect(() => {
@@ -33,7 +35,7 @@ function CapyMedia({ asset, alt, eager }: { asset: ReturnType<typeof resolveCapy
         <source media="(prefers-reduced-motion: no-preference)" srcSet={activeMotion.src} />
       )}
       <Image
-        src={activeMotion?.poster ?? asset.src}
+        src={asset.motion?.poster ?? asset.src}
         alt={alt}
         width={512}
         height={512}

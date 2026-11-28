@@ -7,6 +7,7 @@ import "./painted-worlds.css";
 import "./pop-seventies.css";
 import "./chat-ui.css";
 import "./section-cards.css";
+import "./settings.css";
 import { AppShell } from "../components/app-shell";
 
 const bagel = localFont({

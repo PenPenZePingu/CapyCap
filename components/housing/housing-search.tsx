@@ -1,7 +1,9 @@
 "use client";
 
 import { ArrowUpRight, House, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { readPreference, subscribeToPreferences, usePreference } from "../../lib/preferences";
+import { SettingsButton } from "../settings-panel";
 import { choices, fields, localFields, matchListing, optionalFields, readCriteria, refineListings,
   type Coordinates, type Criteria, type Field, type Intent, type Listing, type SearchResults } from "../../lib/housing/contract";
 import { fold } from "../../lib/housing/suggestions";
@@ -79,11 +81,11 @@ function writeStored(stored: Stored) {
   }
 }
 
-async function api<T>(body: object): Promise<T> {
+async function api<T>(body: object, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
     response = await fetch("/api/housing", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
     });
   } catch { throw new Error("La connexion au service logement a échoué. Réessaie."); }
   const data = await response.json().catch(() => null);
@@ -133,6 +135,7 @@ export function HousingSearch() {
   const [consent, setConsent] = useState(false);
   const [approximate, setApproximate] = useState<{ city: string; country: string; point: Coordinates } | null>(null);
   const locationAttempt = useRef(0);
+  const locationRequest = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
   const [notice, setNotice] = useState("");
@@ -144,7 +147,22 @@ export function HousingSearch() {
   const [sort, setSort] = useState("relevance");
   const [limit, setLimit] = useState(pageSize);
 
-  const ordered = refineListings(results.listings, searched ?? {}, refinements, searchAnchor).sort((a, b) => {
+  const locationAllowed = usePreference("location");
+
+  useEffect(() => subscribeToPreferences(() => {
+    if (readPreference("location")) return;
+    locationAttempt.current++;
+    locationRequest.current?.abort();
+    setLocating(false);
+    setConsent(false);
+    setApproximate(null);
+    setDraft((draft) => draft?.anchor === choices.anchor[0] ? { ...draft, anchor: "" } : draft);
+  }), []);
+
+  const anchor = searched?.anchor === choices.anchor[0]
+    ? locationAllowed && searched.city === approximate?.city ? approximate?.point : undefined
+    : searchAnchor;
+  const ordered = refineListings(results.listings, searched ?? {}, refinements, anchor).sort((a, b) => {
     if (sort === "price") return (a.item.price ?? Infinity) - (b.item.price ?? Infinity);
     if (sort === "price-desc") return (b.item.price ?? -Infinity) - (a.item.price ?? -Infinity);
     if (sort === "surface") return (b.item.surface ?? -1) - (a.item.surface ?? -1);
@@ -211,12 +229,12 @@ export function HousingSearch() {
     const validated = readCriteria(input);
     if (!validated) throw new Error("Vérifie les critères et les valeurs du formulaire.");
     if (!validated.city && !validated.area) throw new Error("Indique une ville ou une zone géographique.");
+    if (!readPreference("location") && validated.anchor === choices.anchor[0]) delete validated.anchor;
     setSearching(true);
     setRetry(undefined);
     try {
       const data = await api<SearchResults>({ action: "search", criteria: validated });
-      const point = validated.anchor === choices.anchor[0] && validated.city === approximate?.city ? approximate?.point :
-        validated.anchor === choices.anchor[1] && validated.reference === campus?.address ? campus?.point : undefined;
+      const point = validated.anchor === choices.anchor[1] && validated.reference === campus?.address ? campus?.point : undefined;
       setSearchAnchor(point);
       setSearched(validated);
       setResults(data);
@@ -266,8 +284,10 @@ export function HousingSearch() {
           } else reply = "Indique le numéro des annonces visibles à garder.";
           break;
         case "locate":
-          setConsent(true);
-          reply = "Tu peux choisir d’autoriser ta localisation dans le formulaire ou saisir une ville.";
+          if (readPreference("location")) setConsent(true);
+          reply = readPreference("location")
+            ? "Autorise la localisation dans le formulaire ou saisis une ville."
+            : "Active la localisation dans les paramètres de CappyCap ou saisis une ville.";
           break;
         case "filter":
         case "search": {
@@ -305,6 +325,7 @@ export function HousingSearch() {
 
   function clearLocation() {
     locationAttempt.current++;
+    locationRequest.current?.abort();
     setLocating(false);
     setConsent(false);
     if (!approximate) return;
@@ -320,26 +341,32 @@ export function HousingSearch() {
   }
 
   function locate() {
+    if (!readPreference("location")) return;
     setConsent(false);
     setError("");
     if (!navigator.geolocation) { setError("La géolocalisation est indisponible. Saisis une ville."); return; }
     const id = ++locationAttempt.current;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      if (id !== locationAttempt.current) return;
+      if (id !== locationAttempt.current || !readPreference("location")) return;
+      const request = new AbortController();
+      locationRequest.current = request;
       try {
         const point = { lat: Number(coords.latitude.toFixed(2)), lon: Number(coords.longitude.toFixed(2)) };
-        const location = await api<{ city: string; country: string }>({ action: "locate", consent: true, ...point });
-        if (id !== locationAttempt.current) return;
+        const location = await api<{ city: string; country: string }>({ action: "locate", consent: true, ...point }, request.signal);
+        if (id !== locationAttempt.current || !readPreference("location")) return;
         setApproximate({ ...location, point });
         setDraft((previous) => ({ ...(previous ?? stored.criteria), ...location,
           district: "", neighborhood: "", area: "", anchor: choices.anchor[0], radius: previous?.radius || criteria.radius || "5" }));
         setNotice("Ville approximative trouvée. Vérifie le formulaire puis lance la recherche.");
       } catch (problem) {
         if (id === locationAttempt.current) setError((problem instanceof Error ? problem.message : "Localisation indisponible.") + " Tu peux saisir une ville.");
-      } finally { if (id === locationAttempt.current) setLocating(false); }
+      } finally {
+        if (locationRequest.current === request) locationRequest.current = null;
+        if (id === locationAttempt.current) setLocating(false);
+      }
     }, () => {
-      if (id !== locationAttempt.current) return;
+      if (id !== locationAttempt.current || !readPreference("location")) return;
       setLocating(false);
       setError("Localisation refusée ou indisponible. Tu peux saisir une ville.");
     }, { enableHighAccuracy: false, timeout: 9000, maximumAge: 5 * 60_000 });
@@ -394,11 +421,13 @@ export function HousingSearch() {
             </div></details>
             <SearchButton searching={searching} disabled={busy || locating} />
             <div className={styles.row}>
-              <button type="button" onClick={() => setConsent(true)}><LocateFixed size={17} aria-hidden="true" /> Rechercher près de moi</button>
+              {locationAllowed
+                ? <button type="button" onClick={() => setConsent(true)}><LocateFixed size={17} aria-hidden="true" /> Rechercher près de moi</button>
+                : <SettingsButton label="Régler la localisation" />}
               <button type="button" onClick={storeCriteria}>Enregistrer mes préférences</button>
             </div>
           </fieldset>
-          {consent && <div className={styles.note} role="group" aria-label="Autorisation de localisation">
+          {locationAllowed && consent && <div className={styles.note} role="group" aria-label="Autorisation de localisation">
             <p>Veux-tu que j’utilise ta localisation approximative pour chercher des logements près de toi ? CapyCap arrondit ta position dans le navigateur et la transmet à l’IGN pour trouver ta commune en France. Tavily reçoit le nom de la commune quand tu recherches. Groq le reçoit si tu utilises le chat. Tu peux aussi saisir une ville.</p>
             <div className={styles.row}>
               <button type="button" onClick={locate}>Autoriser ma localisation</button>
