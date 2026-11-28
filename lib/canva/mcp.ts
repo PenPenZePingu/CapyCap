@@ -2,7 +2,7 @@ import "server-only";
 import { isRecord } from "../cappy-chat/contract";
 import { CanvaError, mcpResource } from "./server";
 
-const version = "2025-06-18";
+const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const labels: Record<string, string> = {
   initialize: "connexion au service",
   "notifications/initialized": "ouverture de la session",
@@ -13,6 +13,12 @@ const labels: Record<string, string> = {
   "export-design": "export PDF",
 };
 const stage = (name: string) => labels[name] ?? "opération";
+
+class McpHttpError extends CanvaError {
+  constructor(readonly providerStatus: number, phase: string) {
+    super(502, `Canva MCP a refusé l’étape « ${stage(phase)} » (HTTP ${providerStatus}).`);
+  }
+}
 
 function matchingResponse(value: unknown, id: number): value is Record<string, unknown> {
   return isRecord(value) && (value.id === id || value.id === String(id));
@@ -65,7 +71,7 @@ export async function withCanvaMcp<T>(access: string, action: (call: (name: stri
   const deadline = AbortSignal.timeout(57_000);
   const headers = new Headers({
     Authorization: "Bearer " + access, "Content-Type": "application/json",
-    Accept: "application/json, text/event-stream", "MCP-Protocol-Version": version,
+    Accept: "application/json, text/event-stream",
   });
 
   async function send(method: string, params?: object, notification = false, phase = method) {
@@ -81,8 +87,8 @@ export async function withCanvaMcp<T>(access: string, action: (call: (name: stri
       if (response.status === 401) throw new CanvaError(401, "Autorisation Canva MCP expirée.");
       if (response.status === 403) throw new CanvaError(403, "Active Canva MCP dans Canva Developers et renouvelle le consentement CV.");
       if (response.status === 429) throw new CanvaError(429, "Quota Canva atteint. Réessaie plus tard.");
-      if (isRecord(error) && isRecord(error.error)) throw toolError(error.error, phase);
-      throw new CanvaError(502, `Canva MCP a refusé l’étape « ${stage(phase)} » (HTTP ${response.status}).`);
+      if (method !== "initialize" && isRecord(error) && isRecord(error.error)) throw toolError(error.error, phase);
+      throw new McpHttpError(response.status, phase);
     }
     const session = response.headers.get("mcp-session-id");
     if (session) headers.set("Mcp-Session-Id", session);
@@ -98,9 +104,16 @@ export async function withCanvaMcp<T>(access: string, action: (call: (name: stri
     return envelope.result;
   }
 
-  const init = await send("initialize", { protocolVersion: version, capabilities: {}, clientInfo: { name: "CappyCap", version: "1.0" } });
-  if (typeof init.protocolVersion !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(init.protocolVersion))
-    throw new CanvaError(502, "Canva MCP n’a pas renvoyé de version de protocole valide.");
+  const initialize = (protocolVersion: string) => send("initialize", { protocolVersion, capabilities: {},
+    clientInfo: { name: "CappyCap", version: "1.0" } });
+  const init = await initialize(versions[0]).catch(async (error: unknown) => {
+    if (!(error instanceof McpHttpError) || (error.providerStatus !== 400 && error.providerStatus < 500)) throw error;
+    // Only initialization can be retried here. No tool has received the CV or started a design yet.
+    if (error.providerStatus >= 500) await new Promise((resolve) => setTimeout(resolve, 600));
+    return initialize(versions[2]);
+  });
+  if (typeof init.protocolVersion !== "string" || !versions.includes(init.protocolVersion))
+    throw new CanvaError(502, "Canva MCP n’a pas négocié de version de protocole compatible.");
   headers.set("MCP-Protocol-Version", init.protocolVersion);
   await send("notifications/initialized", undefined, true);
   try {
