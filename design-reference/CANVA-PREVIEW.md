@@ -1,9 +1,9 @@
 # Connexion Canva personnelle
 
-Cette connexion est réservée à la Preview de la branche `feature/cappycap-visual-redesign`. Dans Canva Developers, ouvrir l’application qui agit au nom d’un utilisateur et ajouter le callback du domaine Preview accepté, dans **Outside Canva → Redirect URLs**. Exemple de sous-domaine stable à associer à la branche.
+Cette connexion est réservée à la Preview de la branche `feature/cappycap-visual-redesign`. Dans Canva Developers, ouvrir l’application qui agit au nom d’un utilisateur et ajouter le callback du domaine stable de la Preview dans **Outside Canva → Redirect URLs**.
 
 ```text
-https://preview.mondomaine.fr/api/canva/callback
+https://cappycap-canva-preview.vercel.app/api/canva/callback
 ```
 
 Autoriser `design:meta:read` pour la liste des designs et `design:content:write` pour la création d’un document vide. La première autorisation dans CappyCap demande la lecture. La création est une autorisation séparée. [Authentification Canva](https://www.canva.dev/docs/apps/rest-apis/authentication/) · [Scopes Canva](https://www.canva.dev/docs/apps/rest-apis/scopes/)
