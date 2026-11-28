@@ -175,7 +175,7 @@ export function designResume(config: Config, session: string, id: string, poll: 
     if (poll && !job.wait) throw resumeError("Lance d’abord la création graphique.");
     const step = await resumeAccess(config, (access) => withCanvaMcp(access, (call) => job.wait ?
       call("get-create-design-async-job", { job_id: job.wait.id, continuation_token: job.wait.continuation, user_intent: intent }) :
-      call("create-design", { brief: brief(job), format: "Resume", user_intent: intent })));
+      call("create-design", { brief: brief(job), user_intent: intent })));
     const result = advance(job, step);
     await writeJob(config, id, job);
     return result;
