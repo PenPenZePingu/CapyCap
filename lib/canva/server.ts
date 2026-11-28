@@ -62,6 +62,12 @@ export async function redis<T>(config: Config, ...command: (string | number)[]):
   return data.result as T;
 }
 
+// Upstash can serve GET from a lagging replica. EVAL routes these reads through
+// the same primary as session revocation and refresh-token rotation.
+export function readPrimary(config: Config, key: string) {
+  return redis<string | null>(config, "EVAL", "return redis.call('GET', KEYS[1])", 1, key);
+}
+
 export function seal(config: Config, purpose: string, data: object) {
   const nonce = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", config.key, nonce);
@@ -105,7 +111,7 @@ function sessionStoreKey(config: Config, id: string) { return config.namespace +
 export async function getSession(request: NextRequest, config: Config) {
   const id = request.cookies.get(sessionCookie)?.value;
   if (!id || !validKey(id)) return null;
-  const saved = await redis<string | null>(config, "GET", sessionStoreKey(config, id));
+  const saved = await readPrimary(config, sessionStoreKey(config, id));
   return saved === config.ownerVersion ? id : null;
 }
 

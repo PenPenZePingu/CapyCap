@@ -1,9 +1,9 @@
 # Connexion Canva personnelle
 
-Cette connexion est réservée à la Preview de la branche `feature/cappycap-visual-redesign`. Dans Canva Developers, ouvrir l’application qui agit au nom d’un utilisateur et ajouter exactement cette adresse dans **Outside Canva → Redirect URLs**.
+Cette connexion est réservée à la Preview de la branche `feature/cappycap-visual-redesign`. Dans Canva Developers, ouvrir l’application qui agit au nom d’un utilisateur et ajouter le callback du domaine Preview accepté, dans **Outside Canva → Redirect URLs**. Exemple de sous-domaine stable à associer à la branche.
 
 ```text
-https://capy-cap-git-feature-cappycap-visual-redesign-penpenzepingu.vercel.app/api/canva/callback
+https://preview.mondomaine.fr/api/canva/callback
 ```
 
 Autoriser `design:meta:read` pour la liste des designs et `design:content:write` pour la création d’un document vide. La première autorisation dans CappyCap demande la lecture. La création est une autorisation séparée. [Authentification Canva](https://www.canva.dev/docs/apps/rest-apis/authentication/) · [Scopes Canva](https://www.canva.dev/docs/apps/rest-apis/scopes/)
@@ -16,7 +16,7 @@ Créer ces variables pour l’environnement **Preview** de cette branche et rela
 | --- | --- |
 | `CANVA_CLIENT_ID` | Identifiant de l’application Canva. |
 | `CANVA_CLIENT_SECRET` | Secret de l’application Canva. |
-| `CANVA_REDIRECT_URI` | URL de retour ci-dessus, à l’identique. |
+| `CANVA_REDIRECT_URI` | URL de retour enregistrée dans Canva, à l’identique, avec `/api/canva/callback`. |
 | `CANVA_OWNER_KEY` | Clé propriétaire aléatoire générée en local. C’est celle à saisir dans la fiche Canva de CappyCap. |
 | `CANVA_TOKEN_KEY` | Deuxième clé aléatoire, indépendante. Elle chiffre les jetons et les tentatives OAuth. |
 | `CANVA_STORE_URL` | URL HTTPS d’un stockage Redis persistant avec API REST acceptant les commandes en tableau JSON. |
@@ -43,3 +43,7 @@ node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("b
 | `GET /api/canva/designs`, `POST /api/canva/designs` | Lister les designs ou créer un document Canva à la demande. |
 
 La session propriétaire expire après huit heures et le cookie contient seulement un identifiant aléatoire `HttpOnly`, `Secure` et `SameSite=Lax`. Les tentatives expirent après dix minutes. Les jetons Canva sont chiffrés en AES-256-GCM et renouvelés sous verrou à la demande. En cas d’échec de révocation distant, CappyCap retire ses accès locaux et indique de révoquer l’application depuis le compte Canva. [Révocation Canva](https://www.canva.dev/docs/apps/rest-apis/reference/authentication/revoke-token/) · [Protection Vercel](https://vercel.com/docs/deployment-protection/methods-to-protect-deployments/vercel-authentication)
+
+Les lectures des sessions, tentatives et jetons sont effectuées sur le primaire Redis par `EVAL`. Une réplique en retard pourrait sinon renvoyer un jeton déjà renouvelé ou une session déjà fermée. Ce pilote possède une connexion par origine Preview et par client OAuth. Plusieurs sessions ouvertes avec la même clé propriétaire partagent cette connexion. Une ouverture à plusieurs utilisateurs exige une identité et un stockage séparés par utilisateur. [Cohérence Upstash](https://upstash.com/docs/redis/features/consistency) · [Routage des lectures par EVAL](https://upstash.com/blog/replicated-cache-backed-by-redis)
+
+Les redéploiements qui conservent le même domaine, le même client OAuth et la même clé de chiffrement retrouvent la connexion existante dans la même base Redis. Un changement de domaine Preview crée un espace de stockage distinct et nécessite de reconnecter Canva.
