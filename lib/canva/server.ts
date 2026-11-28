@@ -4,8 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 export const listScope = "design:meta:read";
 export const createScope = "design:content:write";
 export const contentScope = "design:content:read";
-export const resumeScopes = [listScope, createScope, contentScope];
-export const mcpResource = "https://api.canva.com/connect/v1/mcp";
+export const resumeScopes = [createScope, contentScope];
 const sessionCookie = "__Host-cappy-canva";
 const sessionSeconds = 28800;
 const callbackPath = "/api/canva/callback";
@@ -60,7 +59,7 @@ export type Config = ReturnType<typeof configuration>;
 
 export function resumeConfig(config: Config): Config {
   if (process.env.VERCEL_ENV !== "preview") throw new CanvaError(404, "Le pilote CV Canva est réservé à la Preview.");
-  return { ...config, namespace: config.namespace + "resume:" };
+  return { ...config, namespace: config.namespace + "resume-rest:" };
 }
 
 export function getConfig(request: NextRequest) {

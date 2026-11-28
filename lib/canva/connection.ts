@@ -1,7 +1,7 @@
-import { CanvaError, createScope, digest, listScope, mcpResource, readPrimary, redis, resumeConfig, resumeScopes, seal, secret, unseal, type Config } from "./server";
+import { CanvaError, createScope, digest, listScope, readPrimary, redis, resumeConfig, resumeScopes, seal, secret, unseal, type Config } from "./server";
 
 type Tokens = { access: string; refresh: string; until: number; scopes: string[] };
-type OAuthAttempt = { owner: string; verifier: string; generation: string; create: boolean; resume?: boolean };
+type OAuthAttempt = { owner: string; verifier: string; generation: string; create: boolean; resume?: "rest" | true };
 type State = { lease: string; key: string };
 
 const api = "https://api.canva.com/rest/v1";
@@ -32,10 +32,9 @@ function basic(config: Config) {
   return { Authorization: "Basic " + Buffer.from(config.clientId + ":" + config.clientSecret).toString("base64") };
 }
 
-async function exchange(config: Config, fields: Record<string, string>, resume = false): Promise<Tokens> {
-  const endpoint = resume ? "https://api.canva.com/auth/v1/oauth/token" : api + "/oauth/token";
-  const response = await fetch(endpoint, {
-    method: "POST", headers: basic(config), body: new URLSearchParams(resume ? { ...fields, resource: mcpResource } : fields),
+async function exchange(config: Config, fields: Record<string, string>): Promise<Tokens> {
+  const response = await fetch(api + "/oauth/token", {
+    method: "POST", headers: basic(config), body: new URLSearchParams(fields),
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(9000),
   });
   const data = await response.json().catch(() => null);
@@ -62,14 +61,13 @@ export async function authorization(config: Config, session: string, create: boo
   const verifier = secret();
   const key = "attempt:" + digest(state);
   const target = resume ? resumeConfig(config) : config;
-  const attempt = { owner: digest(session), verifier, generation: await generation(target), create, resume };
+  const attempt: OAuthAttempt = { owner: digest(session), verifier, generation: await generation(target), create, resume: resume ? "rest" : undefined };
   await redis(config, "SET", config.namespace + key, seal(config, key, attempt), "EX", 600);
   const url = new URL("https://www.canva.com/api/oauth/authorize");
   url.search = new URLSearchParams({
     response_type: "code", client_id: config.clientId, redirect_uri: config.redirect.href, state,
-    code_challenge_method: resume ? "S256" : "s256", code_challenge: digest(verifier),
+    code_challenge_method: "s256", code_challenge: digest(verifier),
     scope: resume ? resumeScopes.join(" ") : create ? listScope + " " + createScope : listScope,
-    ...(resume ? { resource: mcpResource } : {}),
   }).toString();
   return url.href;
 }
@@ -86,22 +84,28 @@ export async function complete(config: Config, session: string, params: URLSearc
       await redis(config, "EVAL", unlock, 1, storageKey, value) !== 1) {
     throw new CanvaError(400, "Session d’autorisation invalide.");
   }
-  if (params.get("error")) return "refused";
+  if (attempt.resume === true) return "failed";
+  const isResume = attempt.resume === "rest";
+  const oauthError = params.get("error");
+  if (oauthError) {
+    if (!isResume) return "refused";
+    return oauthError === "invalid_scope" ? "resume-scope" : "resume-refused";
+  }
   const code = params.get("code");
   if (!code || code.length > 2048) throw new CanvaError(400, "Code Canva invalide.");
-  const target = attempt.resume ? resumeConfig(config) : config;
-  return locked(target, async (lease) => {
-    if (attempt.generation !== await generation(target)) return "failed";
+  const target = isResume ? resumeConfig(config) : config;
+  const exchangeAttempt = locked(target, async (lease) => {
+    if (attempt.generation !== await generation(target)) return isResume ? "resume-failed" : "failed";
     const tokens = await exchange(target, { grant_type: "authorization_code", code,
-      code_verifier: attempt.verifier, redirect_uri: config.redirect.href }, attempt.resume);
-    const allowed = attempt.resume ? resumeScopes : attempt.create ? [listScope, createScope] : [listScope];
-    if (!tokens.scopes.includes(listScope) || (attempt.resume && !allowed.every((scope) => tokens.scopes.includes(scope))))
-      throw new CanvaError(403, "Les autorisations Canva demandées sont nécessaires.");
+      code_verifier: attempt.verifier, redirect_uri: config.redirect.href });
+    const allowed = isResume ? resumeScopes : attempt.create ? [listScope, createScope] : [listScope];
+    if (isResume && !allowed.every((scope) => tokens.scopes.includes(scope))) return "resume-scope";
+    if (!isResume && !tokens.scopes.includes(listScope)) throw new CanvaError(403, "L’autorisation de lecture Canva est nécessaire.");
     tokens.scopes = tokens.scopes.filter((scope) => allowed.includes(scope));
     await storeTokens(target, lease, tokens, true);
-    if (attempt.resume) return "resume-connected";
-    return "connected";
+    return isResume ? "resume-connected" : "connected";
   });
+  return isResume ? exchangeAttempt.catch(() => "resume-failed") : exchangeAttempt;
 }
 
 export async function disconnect(config: Config) {
@@ -126,7 +130,7 @@ export async function resumeAccess<T>(config: Config, task: (access: string) => 
       throw new CanvaError(409, "Autorise Canva pour le CV depuis cet onglet.");
     if (tokens.until <= Date.now() + 60_000) {
       try {
-        const renewed = await exchange(config, { grant_type: "refresh_token", refresh_token: tokens.refresh }, true);
+        const renewed = await exchange(config, { grant_type: "refresh_token", refresh_token: tokens.refresh });
         tokens = { ...renewed, scopes: renewed.scopes.filter((scope) => resumeScopes.includes(scope)) };
       } catch (error) {
         if (error instanceof CanvaError && error.status === 410) await storeTokens(config, lease, null, true);

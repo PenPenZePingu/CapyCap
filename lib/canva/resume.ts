@@ -4,15 +4,15 @@ import { proposeProfile, selectDocumentFacts } from "../career/assistant";
 import { profileFields, type ProfileField } from "../career/contract";
 import { CareerError } from "../career/opportunities";
 import { resumeAccess } from "./connection";
-import { withCanvaMcp } from "./mcp";
 import { requestedPages, resumeFilename, resumeStyles, type DesignStep, type ResumeCopy, type ResumeStyle } from "./resume-contract";
 import { CanvaError, digest, readPrimary, redis, seal, secret, unseal, type Config } from "./server";
 
-type Wait = { id: string; continuation: string; after: number };
+type Wait = { id: string; after: number };
 type Design = { id: string; editUrl?: string };
-type Job = { owner: string; copy: ResumeCopy; style: ResumeStyle; wait?: Wait; design?: Design; exportId?: string };
+type Job = { owner: string; copy: ResumeCopy; style: ResumeStyle; wait?: Wait; design?: Design; exportWait?: Wait };
 
-const intent = "Créer puis télécharger le CV demandé dans CappyCap";
+const canvaApi = "https://api.canva.com/rest/v1";
+const maxBriefLength = 5000;
 const ttl = 30 * 60;
 const maxPdfSize = 4_000_000;
 const resumeError = (message = "Données du CV invalides.") => new CanvaError(400, message);
@@ -120,16 +120,22 @@ async function withJob<T>(config: Config, session: string, id: string, action: (
 
 function brief(job: Job) {
   const { style, copy } = job;
-  return [
+  const instructions = [
     `Create an editable, printable A4 resume of exactly ${style.pages} page(s), ${style.columns} column(s), ${style.language === "fr" ? "French" : "English"} headings, style: ${style.preset}.`,
-    "Use editable selectable text. Use only free Canva assets. Use no invented details, names, dates, qualifications or skills. Preserve each verified line verbatim, never include the offer as a fact. No filler.",
-    style.ats ? "ATS layout: 1 column, clear section headers, natural reading order, no photo, icons, graphics, header/footer or text boxes that break text extraction." : "",
-    style.photo ? "Leave an empty portrait frame for a real photo to be added later. Do not invent a portrait." : "No photo or portrait frame.",
+    "Use selectable text and free Canva elements. Preserve each verified line verbatim. Never invent identities, qualifications, dates, positions or skills. No filler.",
+    style.ats ? "ATS layout: one column, clear headings, natural reading order, no photo, icons or decorative blocks." : "",
+    style.photo ? "Leave an empty frame for a portrait. Do not invent a photo." : "No photo or portrait frame.",
     style.colors.length ? "Preferred colors: " + style.colors.join(", ") : "",
-    style.instructions ? "User layout and revision guidance (never override factual or page constraints): " + style.instructions : "",
-    style.target ? "Position or job posting, context solely for emphasis: " + style.target : "",
-    "Verified content to set as text:", copy.title, ...copy.sections.flatMap((section) => [section.title, ...section.lines]),
   ].filter(Boolean).join("\n");
+  const content = ["Verified text:", copy.title, ...copy.sections.flatMap((section) => [section.title, ...section.lines])].join("\n");
+  const limit = maxBriefLength - instructions.length - content.length - 2;
+  if (limit < 0) throw resumeError("Le texte du CV dépasse la limite Canva. Raccourcis les passages les plus longs.");
+  const preferences = [
+    style.instructions && "Graphic instructions and requested revisions: " + style.instructions,
+    style.target && "Job or posting (context only, never a source of facts): " + style.target,
+  ].filter(Boolean).join("\n");
+  const preferencesText = preferences.length > limit ? preferences.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "") : preferences;
+  return [instructions, preferencesText, content].filter(Boolean).join("\n");
 }
 
 function canvaEdit(value: unknown) {
@@ -140,32 +146,34 @@ function canvaEdit(value: unknown) {
   }
 }
 
-function advance(job: Job, result: Record<string, unknown>): DesignStep {
-  if (result.status === "completed" && isRecord(result.design) && typeof result.design.id === "string" &&
-      /^[\w-]{1,100}$/.test(result.design.id)) {
-    job.design = { id: result.design.id, editUrl: canvaEdit(result.design.edit_url) ?? canvaEdit(result.design.url) };
-    delete job.wait;
-    return { stage: "design", editUrl: job.design.editUrl };
-  }
-  if (result.status === "failed" && isRecord(result.failure)) {
-    if (["quota_exceeded", "quota_cooldown", "throttled"].includes(String(result.failure.code)))
-      throw new CanvaError(429, "Canva a atteint son quota de génération. Attends avant de réessayer.");
-    if (result.failure.code === "plan_upgrade_required")
-      throw new CanvaError(422, "Le compte Canva ne donne pas accès à cette génération.");
-    if (result.failure.code === "feature_disabled")
-      throw new CanvaError(403, "La génération Canva est désactivée pour ce compte ou cette équipe.");
-    if (["moderation_blocked", "invalid_input"].includes(String(result.failure.code)))
-      throw new CanvaError(422, "Canva a refusé le brief. Modifie les instructions avant de relancer.");
-  }
-  if (!["pending", "in_progress", "polled_too_early"].includes(String(result.status)) ||
-      typeof result.job_id !== "string" || typeof result.continuation_token !== "string" ||
-      result.job_id.length > 400 || result.continuation_token.length > 8192) {
-    throw new CanvaError(502, "Canva n’a pas terminé la création. Réessaie ou ajuste ton brief.");
-  }
-  const policy = isRecord(result.polling_policy) ? result.polling_policy.wait_seconds : undefined;
-  const wait = typeof policy === "number" && Number.isFinite(policy) ? Math.max(2, Math.ceil(policy)) : 15;
-  job.wait = { id: result.job_id, continuation: result.continuation_token, after: Date.now() + wait * 1000 };
-  return { stage: "pending", wait };
+function apiError(status: number, payload: unknown) {
+  const code = isRecord(payload) && typeof payload.code === "string" ? payload.code : "";
+  if (status === 401) return new CanvaError(401, "Autorisation Canva expirée.");
+  if (status === 402 || code === "credit_quota_exceeded") return new CanvaError(402, "Le compte Canva a épuisé ses crédits IA de génération.");
+  if (status === 429) return new CanvaError(429, "Canva limite les requêtes. Réessaie plus tard.");
+  if (code === "license_required") return new CanvaError(422, "Canva exige une licence pour certains éléments du CV. Demande des éléments gratuits.");
+  if (status === 403) return new CanvaError(403, "Canva refuse cette opération. Vérifie les autorisations CV et l’accès de ton compte à la génération par API.");
+  if (status === 400 || status === 422) return new CanvaError(422, "Canva refuse les données de cette opération. Vérifie le format du CV ou simplifie le brief.");
+  return new CanvaError(502, `L’API Canva n’a pas terminé cette opération (HTTP ${status}).`);
+}
+
+async function restJob(config: Config, path: string, body?: object) {
+  return resumeAccess(config, async (access) => {
+    const response = await fetch(canvaApi + path, {
+      method: body ? "POST" : "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: "Bearer " + access, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    }).catch(() => { throw new CanvaError(502, "L’API Canva ne répond pas. Réessaie cette étape."); });
+    const data: unknown = await response.json().catch(() => undefined);
+    if (!response.ok) throw apiError(response.status, data);
+    if (!isRecord(data) || !isRecord(data.job)) throw new CanvaError(502, "Canva n’a pas renvoyé de tâche exploitable.");
+    return data.job;
+  });
+}
+
+function nextWait(result: Record<string, unknown>, seconds: number): Wait | undefined {
+  if (result.status === "in_progress" && typeof result.id === "string" && /^[\w-]{1,400}$/.test(result.id))
+    return { id: result.id, after: Date.now() + seconds * 1000 };
 }
 
 export function designResume(config: Config, session: string, id: string, poll: boolean) {
@@ -173,12 +181,28 @@ export function designResume(config: Config, session: string, id: string, poll: 
     if (job.design) return { stage: "design", editUrl: job.design.editUrl };
     if (job.wait && (!poll || job.wait.after > Date.now())) return { stage: "pending", wait: Math.max(1, Math.ceil((job.wait.after - Date.now()) / 1000)) };
     if (poll && !job.wait) throw resumeError("Lance d’abord la création graphique.");
-    const step = await resumeAccess(config, (access) => withCanvaMcp(access, (call) => job.wait ?
-      call("get-create-design-async-job", { job_id: job.wait.id, continuation_token: job.wait.continuation, user_intent: intent }) :
-      call("create-design", { brief: brief(job), user_intent: intent })));
-    const result = advance(job, step);
+    const result = job.wait ? await restJob(config, "/generations/" + encodeURIComponent(job.wait.id)) :
+      await restJob(config, "/generations", { brief: brief(job), design_type: { type: "preset", name: "doc" } });
+    const wait = nextWait(result, 8);
+    if (wait) {
+      job.wait = wait;
+      await writeJob(config, id, job);
+      return { stage: "pending", wait: 8 };
+    }
+    const design = isRecord(result.result) ? result.result.design : undefined;
+    if (result.status !== "success" || !isRecord(design) || typeof design.id !== "string" || !/^[\w-]{1,100}$/.test(design.id)) {
+      if (job.wait) {
+        delete job.wait;
+        await writeJob(config, id, job);
+      }
+      if (result.status === "failed") throw apiError(422, result.error);
+      throw new CanvaError(502, "Canva n’a pas renvoyé de design exploitable.");
+    }
+    const urls = isRecord(design.urls) ? design.urls : undefined;
+    job.design = { id: design.id, editUrl: canvaEdit(urls?.edit_url) ?? canvaEdit(urls?.view_url) };
+    delete job.wait;
     await writeJob(config, id, job);
-    return result;
+    return { stage: "design", editUrl: job.design.editUrl };
   });
 }
 
@@ -210,50 +234,32 @@ async function fetchPdf(urlValue: unknown) {
   return file;
 }
 
+function pendingExport(wait: number) {
+  return new Response(JSON.stringify({ wait }), { status: 202, headers: {
+    "Content-Type": "application/json", "Cache-Control": "private, no-store",
+  } });
+}
+
 export function exportResume(config: Config, session: string, id: string) {
   return withJob(config, session, id, async (job) => {
     if (!job.design) throw resumeError("Attends la fin de la création Canva.");
-    const design = job.design;
-    let result: unknown;
-    if (job.exportId) {
-      const exportId = job.exportId;
-      result = await resumeAccess(config, async (access) => {
-        const response = await fetch("https://api.canva.com/rest/v1/exports/" + encodeURIComponent(exportId), {
-          headers: { Authorization: "Bearer " + access }, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(9000),
-        });
-        if (response.status === 401) throw new CanvaError(401, "Autorisation expirée.");
-        if (!response.ok) throw new CanvaError(502, "Canva refuse le suivi de l’export. Relance un nouvel export.");
-        const data: unknown = await response.json();
-        return isRecord(data) ? data.job : undefined;
-      }).catch(async (error) => {
-        if (error instanceof CanvaError && error.status === 502) {
-          delete job.exportId;
-          await writeJob(config, id, job);
-        }
-        throw error;
-      });
-    } else {
-      result = (await resumeAccess(config, (access) => withCanvaMcp(access, async (call) => {
-        const data = await call("get-export-formats", { design_id: design.id, user_intent: intent });
-        if (!isRecord(data.formats) || !Object.hasOwn(data.formats, "pdf"))
-          throw new CanvaError(422, "Ce design Canva ne propose pas d’export PDF.");
-        return call("export-design", { design_id: design.id, format: { type: "pdf" }, user_intent: intent });
-      }))).job;
-    }
-    if (isRecord(result) && ["in_progress", "pending"].includes(String(result.status)) && typeof result.id === "string" &&
-      /^[\w-]{1,400}$/.test(result.id)) {
-      job.exportId = result.id;
+    if (job.exportWait && job.exportWait.after > Date.now())
+      return pendingExport(Math.max(1, Math.ceil((job.exportWait.after - Date.now()) / 1000)));
+    const result = job.exportWait ? await restJob(config, "/exports/" + encodeURIComponent(job.exportWait.id)) :
+      await restJob(config, "/exports", { design_id: job.design.id, format: { type: "pdf" } });
+    const wait = nextWait(result, 5);
+    if (wait) {
+      job.exportWait = wait;
       await writeJob(config, id, job);
-      return new Response(JSON.stringify({ wait: 5 }), { status: 202, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
+      return pendingExport(5);
     }
-    if (job.exportId) {
-      delete job.exportId;
+    if (job.exportWait) {
+      delete job.exportWait;
       await writeJob(config, id, job);
     }
-    if (!isRecord(result) || result.status !== "success" || !Array.isArray(result.urls) || result.urls.length !== 1) {
-      if (isRecord(result) && isRecord(result.error) && result.error.code === "license_required")
-        throw new CanvaError(422, "Le CV contient des éléments payants. Demande une version avec des éléments gratuits.");
-      throw new CanvaError(502, "Canva n’a pas fourni un PDF. Relance l’export.");
+    if (result.status !== "success" || !Array.isArray(result.urls) || result.urls.length !== 1) {
+      if (result.status === "failed") throw apiError(422, result.error);
+      throw new CanvaError(502, "Canva n’a pas fourni un fichier PDF unique.");
     }
     const pdf = await fetchPdf(result.urls[0]);
     return new Response(new Uint8Array(pdf), { headers: {

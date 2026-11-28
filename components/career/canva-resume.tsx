@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, ExternalLink } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { initialResumeStyle, requestedPages, resumeFilename, resumeStyles, type DesignStep, type ResumeCopy, type ResumeStyle } from "../../lib/canva/resume-contract";
 import type { CareerProfile } from "../../lib/career/contract";
@@ -11,6 +12,11 @@ type Draft = { id: string; copy: ResumeCopy; pages: 1 | 2 };
 type Ready = { blob: Blob; url: string; filename: string; editUrl?: string };
 const api = "/api/canva/resume";
 const normalize = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const consentMessages: Record<string, string> = {
+  "resume-refused": "Canva n’a pas accordé l’autorisation. Relance le consentement si tu veux continuer.",
+  "resume-scope": "Il manque une autorisation. Active Lecture et Écriture du contenu des designs dans Canva Developers, puis réautorise le CV.",
+  "resume-failed": "Le retour de Canva a échoué. Vérifie le callback Preview et les autorisations de l’application.",
+};
 
 async function send(action: string, body: object, signal: AbortSignal) {
   const response = await fetch(api, {
@@ -45,6 +51,7 @@ async function verifyPdf(blob: Blob, draft: Draft) {
 }
 
 export function CanvaResume({ source, profile, target }: { source: string; profile: CareerProfile; target?: string }) {
+  const consentOutcome = useSearchParams().get("canvaCV");
   const [access, setAccess] = useState<"owner" | "authorize" | "ready" | "hidden">("hidden");
   const [style, setStyle] = useState<ResumeStyle>({ ...initialResumeStyle, target: target ?? "" });
   const [color, setColor] = useState("#342b53");
@@ -157,6 +164,8 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
 
   return <section className={styles.panel} id="career-canva-cv" aria-labelledby="canva-cv-title">
     <h2 id="canva-cv-title">Créer mon CV avec Canva</h2>
+    {access === "authorize" && consentOutcome && Object.hasOwn(consentMessages, consentOutcome) &&
+      <p role="alert">{consentMessages[consentOutcome]}</p>}
     {access === "owner" && <p>Ouvre ta session propriétaire dans Paramètres → Applications connectées → Canva, puis rouvre cette rubrique.</p>}
     {access === "authorize" && <button type="button" className={styles.primary} disabled={busy} onClick={() => void run(async (signal) => {
       const response = await send("authorize", {}, signal);
