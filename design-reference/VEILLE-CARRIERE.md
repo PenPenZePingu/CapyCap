@@ -1,10 +1,14 @@
-# Veille stages et emplois en Preview
+# Veilles Stages et emplois et Logement
 
 Le même déclencheur lance maintenant aussi la veille Logement. Les deux veilles restent indépendantes et ont chacune leurs critères, leur fréquence, leur historique et leur récapitulatif à l’accueil.
 
-La veille est réservée au pilote propriétaire sur `feature/cappycap-visual-redesign`. Elle est inactive par défaut. Les autorisations, critères et offres sont stockés côté serveur et chiffrés avec le stockage Redis existant. Cappy utilise la recherche carrière existante et ne conserve que ses offres vérifiées. La lecture du profil ou d’un CV nécessite un consentement ponctuel. Les recherches suivantes utilisent les critères relus et enregistrés.
+La veille est réservée à la session propriétaire sur les domaines Vercel configurés. Les veilles et les historiques de la Preview et de Production utilisent des espaces de stockage distincts. Elle est inactive par défaut. Les autorisations, critères et offres sont stockés côté serveur et chiffrés avec le stockage Redis existant. Cappy utilise la recherche carrière existante et ne conserve que ses offres vérifiées. La lecture du profil ou d’un CV nécessite un consentement ponctuel. Les recherches suivantes utilisent les critères relus et enregistrés.
 
 ## Paramétrer le déclencheur
+
+La première recherche depuis le chat et les recherches manuelles fonctionnent après ouverture de la session propriétaire. La publication du code en Production ne crée aucune tâche planifiée. Pour activer le déclencheur sur le domaine Production, utiliser un `CAREER_WATCH_SECRET` distinct dans l’environnement **Production** et cibler `https://capy-cap.vercel.app/api/career/watch/tick`. Ajouter le contournement Vercel uniquement si le domaine cible utilise une protection de déploiement.
+
+### Exemple pour la Preview
 
 1. Dans les variables **Preview** de Vercel, ajouter `CAREER_WATCH_SECRET` pour la branche. La valeur doit être un secret dédié aléatoire de 32 caractères au minimum. Par exemple, générer une valeur avec `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. Enregistrer et redéployer la Preview.
 2. Dans les réglages Vercel du projet, créer un **Protection Bypass for Automation**. Conserver la protection Vercel et garder la valeur privée. [Protection Vercel pour l’automatisation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)

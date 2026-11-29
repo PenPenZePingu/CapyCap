@@ -136,5 +136,5 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
   } catch { firstSearch = " La première recherche n’a pas pu se terminer."; }
   return `Veille ${names[kind]} activée, fréquence ${watchFrequencyLabel(started.frequency)}.` +
     firstSearch + (started.configured ? "" :
-      " Le déclencheur automatique reste à configurer sur la Preview.");
+      " Le déclencheur automatique reste à configurer pour cet environnement.");
 }

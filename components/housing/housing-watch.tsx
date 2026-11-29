@@ -93,7 +93,7 @@ export function useHousingWatch() {
 type Watch = ReturnType<typeof useHousingWatch>;
 
 function WatchStatus({ watch }: { watch: Watch }) {
-  if (watch.hidden) return <p>La veille logement est disponible sur la Preview.</p>;
+  if (watch.hidden) return <p>La veille logement est disponible sur Vercel.</p>;
   if (watch.locked) return <div className={styles.note}>
     <p>Ouvre ta session propriétaire dans Paramètres → Applications connectées → Canva pour utiliser la veille.</p>
     <SettingsButton label="Ouvrir les paramètres" />

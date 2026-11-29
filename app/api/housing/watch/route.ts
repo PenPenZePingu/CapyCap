@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { CanvaError, failure, getConfig, json, requestObject, requireSession, sameOrigin } from "../../../../lib/canva/server";
-import { watchPreview } from "../../../../lib/career/watch";
+import { requireWatchEnvironment } from "../../../../lib/career/watch";
 import { isWatchFrequency } from "../../../../lib/career/watch-contract";
 import { readCriteria } from "../../../../lib/housing/contract";
 import { HousingError } from "../../../../lib/housing/providers";
@@ -11,7 +11,7 @@ export const maxDuration = 45;
 
 export async function GET(request: NextRequest) {
   try {
-    watchPreview();
+    requireWatchEnvironment();
     const config = getConfig(request);
     await requireSession(request, config);
     const offset = Number(request.nextUrl.searchParams.get("offset") ?? 0);
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    watchPreview();
+    requireWatchEnvironment();
     const config = getConfig(request);
     sameOrigin(request, config);
     await requireSession(request, config);

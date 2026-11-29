@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const maxDuration = 100;
 
 function protectedConfig(request: NextRequest) {
-  if (process.env.VERCEL_ENV !== "preview") throw new CanvaError(404, "Le pilote CV Canva est réservé à la Preview.");
+  if (!["preview", "production"].includes(process.env.VERCEL_ENV ?? "")) throw new CanvaError(404, "La génération du CV Canva est disponible sur Vercel.");
   return getConfig(request);
 }
 

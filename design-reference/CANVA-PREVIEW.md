@@ -1,6 +1,6 @@
 # Connexion Canva personnelle
 
-Cette connexion est réservée à la Preview de la branche `feature/cappycap-visual-redesign`. Dans Canva Developers, ouvrir l’application qui agit au nom d’un utilisateur et ajouter le callback du domaine stable de la Preview dans **Outside Canva → Redirect URLs**.
+Pour la Preview de la branche `feature/cappycap-visual-redesign`, ouvrir l’application dans Canva Developers et ajouter le callback du domaine stable dans **Outside Canva → Redirect URLs**.
 
 ```text
 https://cappycap-canva-preview.vercel.app/api/canva/callback
@@ -58,12 +58,18 @@ Après une modification du callback, enregistrer l’URL complète dans Canva De
 
 ## Pilote CV Canva
 
-Le pilote CV est accessible dans **CV et candidatures → Mon profil et mes documents** avec une session propriétaire sur le domaine Preview. Les routes CV refusent l’environnement Production. Garder la protection Vercel de la Preview active.
+La génération de CV est accessible dans **CV et candidatures → Mon profil et mes documents** avec une session propriétaire. Sur le domaine Production, la configuration Canva et son activation explicite sont requises. Garder la protection Vercel de la Preview active.
 
 Dans Canva Developers, conserver **Canva REST APIs**, le même callback Preview et les mêmes identifiants d’application. Le CV utilise les scopes `design:content:write` et `design:content:read`. Le bouton **Autoriser Canva pour mon CV** lance un consentement OAuth PKCE distinct de l’intégration de Paramètres. Un consentement CV REST déjà accordé reste valable. [Import de designs Canva](https://www.canva.dev/docs/apps/rest-apis/reference/design-imports/create-design-import-job/)
 
 Le PDF source est lu dans le navigateur. Après consentement à Groq, Cappy structure et reformule le parcours, vérifie les formulations à partir de citations sources et présente les informations à compléter. Le CV est relu avant son envoi à Canva. L’option photo réserve un cadre vide pour un portrait. Le mode ATS compose une colonne de texte, sans garantie de compatibilité avec tous les ATS.
 
-CappyCap compose une maquette A4 à partir de blocs de texte et de formes PPTX. Canva l’importe en tant que design et fournit le PDF via son API REST. Une fois vérifié, le PDF est enregistré dans le navigateur si une offre est sélectionnée. Il apparaît dans le dossier de candidature, avec ses versions précédentes, et la tâche CV de ce dossier est cochée. Un CV sans offre reste disponible dans l’onglet pour téléchargement. Les tâches serveur sont chiffrées dans Redis et expirent après 30 minutes sans mise à jour. Une révision crée un nouveau design. [Export PDF Canva](https://www.canva.dev/docs/apps/rest-apis/reference/exports/create-design-export-job/)
+CappyCap compose une maquette A4 à partir de blocs de texte et de formes PPTX. Canva l’importe en tant que design et fournit le PDF via son API REST. Une fois vérifié, le PDF est enregistré dans **Mes documents**. Si une offre est sélectionnée, il apparaît aussi dans le dossier de candidature, avec ses versions précédentes, et la tâche CV de ce dossier est cochée. Les tâches serveur sont chiffrées dans Redis et expirent après 30 minutes sans mise à jour. Une révision crée un nouveau design. [Export PDF Canva](https://www.canva.dev/docs/apps/rest-apis/reference/exports/create-design-export-job/)
 
 Pour une validation de bout en bout sur la Preview, utiliser un parcours fictif et un CV d’une page sans photo. Ouvrir le PDF, vérifier qu’il contient les passages retenus, le télécharger, puis demander une révision et télécharger cette nouvelle version.
+
+## Activer Canva en Production
+
+Conserver le callback Preview et ajouter `https://capy-cap.vercel.app/api/canva/callback` comme deuxième URL dans Canva Developers. Créer les variables du tableau dans l’environnement **Production** de Vercel, avec ce nouveau callback. Générer des clés `CANVA_OWNER_KEY` et `CANVA_TOKEN_KEY` distinctes des clés Preview. Ajouter `CANVA_ENABLE_PRODUCTION=true`, puis relancer le déploiement de Production.
+
+Ouvrir le site public et connecter Canva dans la fiche Paramètres avec la clé propriétaire de Production. La connexion est propre au domaine et les jetons Preview restent dans leur espace Redis. Un visiteur sans session propriétaire reçoit une réponse 401 et ne peut ni consulter les designs ni lancer une autorisation Canva.

@@ -26,8 +26,8 @@ export function watchConfigured() {
   return (process.env.CAREER_WATCH_SECRET?.length ?? 0) >= 32;
 }
 
-export function watchPreview() {
-  if (process.env.VERCEL_ENV !== "preview") throw new CanvaError(404, "La veille carrière est en test privé sur la Preview.");
+export function requireWatchEnvironment() {
+  if (!["preview", "production"].includes(process.env.VERCEL_ENV ?? "")) throw new CanvaError(404, "La veille privée est disponible sur Vercel.");
 }
 
 export function watchCriteria(input: unknown) {
