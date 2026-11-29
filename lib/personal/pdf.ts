@@ -1,4 +1,4 @@
-import type { CareerDocument, Draft } from "./workspace";
+import { linkCanvaCv, type CareerDocument, type Draft, type Version } from "./workspace";
 import { normalizeText } from "../career/dates";
 
 export async function readCvPdf(file: File) {
@@ -54,6 +54,14 @@ async function withPdf<T>(mode: IDBTransactionMode, action: (store: IDBObjectSto
 export const putPdf = (id: string, pdf: Blob) => withPdf("readwrite", (store) => store.put(pdf, id));
 export const loadPdf = (id: string) => withPdf<Blob | undefined>("readonly", (store) => store.get(id));
 export const deletePdf = (id: string) => withPdf("readwrite", (store) => store.delete(id));
+
+export async function archiveCanvaCv(applicationId: string, pdf: Blob, filename: string, draft: Draft) {
+  const version: Version = { id: "pdf:" + crypto.randomUUID(), created: new Date().toISOString(), draft, filename };
+  await putPdf(version.id, pdf);
+  if (linkCanvaCv(applicationId, version)) return;
+  await deletePdf(version.id).catch(() => undefined);
+  throw new Error("Le PDF est prêt, mais son dossier n’a pas pu être mis à jour.");
+}
 
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);

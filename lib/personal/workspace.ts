@@ -9,7 +9,7 @@ export type HousingFavorite = { listing: Listing; status: typeof housingStatuses
 export type Task = {
   id: string; applicationId: string; title: string; description: string; done: boolean;
   due?: Deadline; priority: "Normale" | "Haute"; origin: "source" | "cappy" | "manual";
-  created: string; updated: string; role?: "send";
+  created: string; updated: string; role?: "send" | "cv";
 };
 export type Application = {
   id: string; offer: Opportunity; status: typeof careerStatuses[number]; notes: string;
@@ -24,6 +24,7 @@ export type Draft = {
 export type Version = { id: string; created: string; draft: Draft; filename: string };
 export type CareerDocument = {
   id: string; kind: DocumentKind; applicationId: string; draft: Draft; created: string; updated: string; versions: Version[];
+  source?: "canva";
 };
 
 export type Workspace = {
@@ -163,7 +164,7 @@ export function saveOpportunity(offer: Opportunity) {
       title !== "Préparer ma lettre si nécessaire" || !offer.requirements.some(({ title }) => title.includes("lettre de motivation")))
       .map((title) => ({
         title, description: "", origin: "cappy" as const,
-        role: title === "Envoyer ma candidature" ? "send" as const : undefined,
+        role: title === "Envoyer ma candidature" ? "send" as const : title === "Adapter mon CV" ? "cv" as const : undefined,
         due: title === "Envoyer ma candidature" ? offer.deadline : undefined,
       })), ...offer.requirements.map(({ title, evidence }) => ({
         title, description: evidence, origin: "source" as const, role: undefined, due: undefined,
@@ -222,4 +223,27 @@ export function deleteTask(id: string) {
 
 export function saveDocument(document: CareerDocument) {
   return updateWorkspace((state) => ({ ...state, documents: { ...state.documents, [document.id]: document } }));
+}
+
+export function linkCanvaCv(applicationId: string, version: Version) {
+  const id = "canva-cv:" + applicationId;
+  let linked = false;
+  const saved = updateWorkspace((state) => {
+    if (!Object.hasOwn(state.applications, applicationId)) return state;
+    const existing = state.documents[id];
+    linked = true;
+    if (existing?.versions.some((item) => item.id === version.id)) return state;
+    const document: CareerDocument = {
+      id, applicationId, kind: "cv", source: "canva", draft: version.draft,
+      created: existing?.created ?? version.created, updated: version.created, versions: [version, ...(existing?.versions ?? [])],
+    };
+    const tasks = { ...state.tasks };
+    for (const task of Object.values(state.tasks)) {
+      if (task.applicationId !== applicationId || task.done) continue;
+      const isCv = task.role === "cv" || (!task.role && /^(?:adapter|préparer|faire|créer|rédiger) (?:mon|le) cv[.!]?$/i.test(task.title.trim()));
+      if (isCv) tasks[task.id] = { ...task, done: true, updated: version.created };
+    }
+    return { ...state, tasks, documents: { ...state.documents, [id]: document } };
+  });
+  return saved && linked;
 }

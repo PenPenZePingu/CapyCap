@@ -5,11 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { initialResumeStyle, requestedPages, resumeFilename, resumeStyles, type DesignStep, type ResumeCopy, type ResumeStyle } from "../../lib/canva/resume-contract";
 import type { CareerProfile } from "../../lib/career/contract";
-import { downloadBlob, extractPdfText } from "../../lib/personal/pdf";
+import { archiveCanvaCv, downloadBlob, extractPdfText } from "../../lib/personal/pdf";
+import { useWorkspace } from "../../lib/personal/use-workspace";
+import { dossierHref, favoriteKey, type Application } from "../../lib/personal/workspace";
 import styles from "./career.module.css";
 
 type Draft = { id: string; copy: ResumeCopy; pages: 1 | 2 };
-type Ready = { blob: Blob; url: string; filename: string; editUrl?: string };
+type Prepared = Draft & { applicationId?: string; language: ResumeStyle["language"] };
+type Ready = { draft: Prepared; blob: Blob; url: string; filename: string; editUrl?: string; linked?: boolean };
 const api = "/api/canva/resume";
 const normalize = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const consentMessages: Record<string, string> = {
@@ -57,20 +60,27 @@ async function verifyPdf(blob: Blob, draft: Draft) {
   if (missing.length) throw new Error(`Le PDF Canva omet ou reformule ${missing.length} passage(s) vérifiés. Demande à Cappy de conserver le texte mot pour mot.`);
 }
 
-export function CanvaResume({ source, profile, target }: { source: string; profile: CareerProfile; target?: string }) {
+const offerTitle = ({ title, employer }: Application["offer"]) => [title, employer].filter(Boolean).join(" · ");
+
+export function CanvaResume({ source, profile, application }: { source: string; profile: CareerProfile; application?: Application }) {
   const consentOutcome = useSearchParams().get("canvaCV");
+  const workspace = useWorkspace();
+  const [applicationId, setApplicationId] = useState(application?.id ?? "");
+  const selected = Object.hasOwn(workspace.applications, applicationId) ? workspace.applications[applicationId] : undefined;
+  const favorites = Object.values(workspace.applications).filter(({ id }) => id === applicationId ||
+    Object.hasOwn(workspace.favorites, favoriteKey("career", id)));
   const [access, setAccess] = useState<"owner" | "authorize" | "ready" | "hidden">("hidden");
-  const [style, setStyle] = useState<ResumeStyle>({ ...initialResumeStyle, target: target ?? "" });
+  const [style, setStyle] = useState<ResumeStyle>({ ...initialResumeStyle, target: application ? offerTitle(application.offer) : "" });
   const [color, setColor] = useState("#342b53");
   const [consent, setConsent] = useState(false);
   const [stage, setStage] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<Draft>();
+  const [draft, setDraft] = useState<Prepared>();
   const [revision, setRevision] = useState("");
   const [ready, setReady] = useState<Ready>();
   const [editUrl, setEditUrl] = useState<string>();
-  const [pending, setPending] = useState<{ draft: Draft; stage: "create" | "poll" | "export" }>();
+  const [pending, setPending] = useState<{ draft: Prepared; stage: "create" | "poll" | "export" }>();
   const operation = useRef<AbortController | null>(null);
   const objectUrl = useRef<string | null>(null);
 
@@ -85,6 +95,19 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
 
   function patch<K extends keyof ResumeStyle>(key: K, value: ResumeStyle[K]) {
     setStyle((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function chooseApplication(id: string) {
+    setApplicationId(id);
+    patch("target", id && workspace.applications[id] ? offerTitle(workspace.applications[id].offer) : "");
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = null;
+    setDraft(undefined);
+    setReady(undefined);
+    setPending(undefined);
+    setEditUrl(undefined);
+    setStage("");
+    setMessage("");
   }
 
   async function run(task: (signal: AbortSignal) => Promise<void>) {
@@ -106,8 +129,10 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
 
   async function prepare(signal: AbortSignal, change = "") {
     setStage("Analyse du parcours et rédaction du CV avec Cappy");
-    const response = await send("prepare", { source, profile, style, revision: change, consent }, signal);
-    const next = await response.json() as Draft;
+    const target = selected ? [...new Set([offerTitle(selected.offer), style.target, selected.offer.description,
+      ...selected.offer.missions, ...selected.offer.skills])].join("\n").slice(0, 4000) : style.target;
+    const response = await send("prepare", { source, profile, style: { ...style, target }, revision: change, consent }, signal);
+    const next: Prepared = { ...await response.json() as Draft, applicationId: selected?.id, language: style.language };
     setDraft(next);
     if (change) {
       const pages = requestedPages(change);
@@ -118,7 +143,7 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
     return next;
   }
 
-  async function generate(item: Draft, action: "create" | "poll" | "export", signal: AbortSignal) {
+  async function generate(item: Prepared, action: "create" | "poll" | "export", signal: AbortSignal) {
     setPending({ draft: item, stage: action });
     if (action !== "export") {
       setStage("Composition de la maquette graphique");
@@ -144,7 +169,21 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
     await finish(item, editUrl, signal);
   }
 
-  async function finish(item: Draft, url: string | undefined, signal: AbortSignal) {
+  async function attach(file: Ready) {
+    const { applicationId, copy, pages, language } = file.draft;
+    if (!applicationId) return;
+    await archiveCanvaCv(applicationId, file.blob, file.filename, {
+      title: copy.title === "CV" ? "CV Canva" : "CV Canva · " + copy.title,
+      language, template: pages === 1 ? "compact" : "classic", tone: "formal", motivation: "",
+      sections: copy.sections.map(({ title, entries }) => ({
+        title, body: entries.map(({ heading, detail, lines }) => [heading, detail, ...lines].filter(Boolean).join("\n")).join("\n\n"),
+      })),
+    });
+    setReady({ ...file, linked: true });
+    setStage("PDF Canva ajouté au dossier de candidature.");
+  }
+
+  async function finish(item: Prepared, url: string | undefined, signal: AbortSignal) {
     setStage("Export du PDF par Canva");
     let response = await send("export", { id: item.id }, signal);
     for (let retry = 0; retry < 3 && response.status === 202; retry++) {
@@ -165,9 +204,11 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     const blobUrl = URL.createObjectURL(blob);
     objectUrl.current = blobUrl;
-    setReady({ blob, url: blobUrl, filename: resumeFilename(item.copy.title), editUrl: url });
+    const file = { draft: item, blob, url: blobUrl, filename: resumeFilename(item.copy.title), editUrl: url };
+    setReady(file);
     setPending(undefined);
     setStage("PDF Canva vérifié et prêt à télécharger");
+    await attach(file);
   }
 
   if (access === "hidden") return null;
@@ -184,6 +225,14 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
     })}>Autoriser Canva pour mon CV</button>}
     {access === "ready" && <>
       <p>Utilise les informations de <a href="#career-profile-title">Mon profil</a> et le texte libre ou importé au-dessus.</p>
+      <label>Offre favorite pour ce CV<select value={selected?.id ?? ""} disabled={busy} onChange={(event) => chooseApplication(event.target.value)}>
+        <option value="">CV sans dossier de candidature</option>
+        {favorites.map(({ id, offer }) => <option key={id} value={id}>{offerTitle(offer)}</option>)}
+      </select></label>
+      {selected && <div className={styles.row}>
+        <a className={styles.action} href={dossierHref(selected.id, "#dossier")}>Ouvrir la fiche du poste</a>
+        <a className={styles.action} href={selected.offer.url} target="_blank" rel="noopener noreferrer">Voir l’offre originale</a>
+      </div>}
       <details open>
         <summary>Mon style</summary>
         <div className={styles.stack}>
@@ -262,6 +311,9 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
       {ready && <div className={styles.stack}>
         <iframe className={styles.resumePreview} title="Prévisualisation du CV exporté par Canva" src={ready.url} />
         <button className={styles.primary} type="button" onClick={() => downloadBlob(ready.blob, ready.filename)}><Download size={16} /> Télécharger mon CV</button>
+        {ready.draft.applicationId && (ready.linked ?
+          <a className={styles.action} href={dossierHref(ready.draft.applicationId, "#dossier")}>Retrouver ce CV dans le dossier</a> :
+          <button type="button" disabled={busy} onClick={() => void run(() => attach(ready))}>Réessayer de joindre le CV au dossier</button>)}
       </div>}
       {(editUrl ?? ready?.editUrl) && <a className={styles.action} href={editUrl ?? ready?.editUrl} target="_blank" rel="noreferrer">
         <ExternalLink size={16} /> Modifier dans Canva</a>}
