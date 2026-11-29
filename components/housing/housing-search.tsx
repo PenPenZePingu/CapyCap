@@ -2,7 +2,7 @@
 
 import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
 
-import { ArrowUpRight, House, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, House, LocateFixed, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { readPreference, subscribeToPreferences, usePreference } from "../../lib/preferences";
 import { SettingsButton } from "../settings-panel";
@@ -14,6 +14,7 @@ import { getHousingFavorites, getWorkspace, homeAnchor, housingKey, housingStatu
 import { CapyMascot } from "../capy-mascot";
 import { PaintedAvatar } from "../botanical-artwork";
 import { Choices, HousingField, SearchButton } from "./housing-fields";
+import { HousingLeads } from "./housing-leads";
 import { ListingCard, listingFacts } from "./listing-card";
 import { HousingWatch } from "./housing-watch";
 import styles from "./housing.module.css";
@@ -546,21 +547,7 @@ export function HousingSearch() {
         {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>Voir plus</button>}
         <ListingMap listings={visible.map(({ item }) => item)} />
       </div>}
-      {results.leads.length > 0 && <section className={styles.leadsSection} aria-labelledby="housing-leads-title">
-        <div className={styles.resultsHeader}>
-          <h3 id="housing-leads-title">Pistes à consulter</h3>
-          <p className={styles.leadCount}>{results.leads.length} piste{results.leads.length !== 1 ? "s" : ""}</p>
-        </div>
-        <div className={styles.leadGrid}>{results.leads.map((lead) => <article key={lead.url} className={styles.lead}>
-          <span className={styles.sourceSticker}>{lead.source}</span>
-          <h4>{lead.title}</h4>
-          <p className={styles.leadPlace}><MapPin size={16} aria-hidden="true" />{lead.location ?? "Localisation non confirmée"}</p>
-          <p>{lead.kind === "directory" ? "Plusieurs logements à consulter" : "Informations à vérifier"}</p>
-          <a className={styles.originalLink} href={lead.url} target="_blank" rel="noopener noreferrer">
-            Explorer les offres <ArrowUpRight size={15} aria-hidden="true" />
-          </a>
-        </article>)}</div>
-      </section>}
+      <HousingLeads leads={results.leads} headingId="housing-leads-title" />
     </section>}
     {compare.length > 0 && <section className="module-card" aria-labelledby="housing-compare-title">
       <h2 id="housing-compare-title">Comparer les logements ({compare.length}/3)</h2>

@@ -79,6 +79,7 @@ export type Lead = {
   url: string; title: string; source: string;
   kind: "directory" | "unverified"; location?: string;
 };
+export type HousingWatchResult = Listing | Lead;
 export type SearchResults = { listings: Listing[]; leads: Lead[] };
 export type Intent = { action: "search" | "filter" | "explain" | "save" | "locate" | "help"; patch: Criteria; positions: number[] };
 

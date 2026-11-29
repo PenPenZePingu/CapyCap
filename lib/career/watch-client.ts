@@ -129,7 +129,8 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
     if (result.outcome === "done") {
       const added = result.runs[0]?.added ?? 0;
       firstSearch = result.runs[0]?.notice ? " " + result.runs[0].notice :
-        ` Première recherche terminée, ${added} nouvelle${added > 1 ? "s" : ""} annonce${added > 1 ? "s" : ""}.`;
+        kind === "housing" ? ` Première recherche terminée, ${added} résultat${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""}.` :
+          ` Première recherche terminée, ${added} nouvelle${added > 1 ? "s" : ""} annonce${added > 1 ? "s" : ""}.`;
     }
     window.dispatchEvent(new Event(watchEvent));
   } catch { firstSearch = " La première recherche n’a pas pu se terminer."; }

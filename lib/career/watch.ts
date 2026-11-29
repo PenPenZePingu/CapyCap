@@ -55,7 +55,8 @@ export async function proposeWatchCriteria(text: string, evidence: string, mode:
 
 type Search<T> = { offers: T[]; notice?: string };
 
-export function createWatch<C, O>(key: string, search: (criteria: C) => Promise<Search<O>>, identity: (offer: O) => string) {
+export function createWatch<C, O>(key: string, search: (criteria: C) => Promise<Search<O>>, identity: (offer: O) => string,
+  shouldReplace?: (previous: O, next: O) => boolean) {
   const empty: State<C, O> = { epoch: "", active: false, offers: [], runs: [], seen: 0, nextAt: 0 };
 
   async function get(config: Config) {
@@ -127,14 +128,18 @@ export function createWatch<C, O>(key: string, search: (criteria: C) => Promise<
       const updated = await update(config, (current) => {
         if (!current.active || current.epoch !== state.epoch) return current;
         const prior = new Map(current.offers.map((item) => [identity(item.offer), item]));
-        const batch = [...new Map(offers.map((offer) => [identity(offer), offer])).values()];
-        const newOffers = batch.filter((offer) => !prior.has(identity(offer))).map((offer) => ({
+        const batch = new Map(offers.map((offer) => [identity(offer), offer]));
+        const newOffers = [...batch].filter(([id]) => !prior.has(id)).map(([, offer]) => ({
           offer,
           discovered: at, criteria,
         }));
+        const archived = shouldReplace ? current.offers.map((item) => {
+          const next = batch.get(identity(item.offer));
+          return next !== undefined && shouldReplace(item.offer, next) ? { ...item, offer: next, criteria } : item;
+        }) : current.offers;
         const run = { at, mode, found: offers.length, added: newOffers.length, notice };
         const keepNext = current.nextAt !== state.nextAt || (mode === "manual" && current.nextAt > 0);
-        return { ...current, offers: [...newOffers, ...current.offers], runs: [run, ...current.runs],
+        return { ...current, offers: [...newOffers, ...archived], runs: [run, ...current.runs],
           nextAt: keepNext ? current.nextAt : nextSearch(now, current.frequency ?? defaultWatchFrequency, mode === "scheduled") };
       });
       return updated.epoch === state.epoch ? "done" : "inactive";

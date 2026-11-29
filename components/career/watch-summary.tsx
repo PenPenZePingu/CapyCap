@@ -3,33 +3,34 @@
 import { useEffect, useState } from "react";
 import { watchApi, watchEvent, WatchRequestError } from "../../lib/career/watch-client";
 import { housingWatchHref, watchHref, type WatchView } from "../../lib/career/watch-contract";
-import type { Criteria, Listing } from "../../lib/housing/contract";
+import type { Criteria, HousingWatchResult } from "../../lib/housing/contract";
 import { PaintedAvatar } from "../botanical-artwork";
 import { SettingsButton } from "../settings-panel";
 import styles from "./career.module.css";
 
-function Recap({ view, kind }: { view: WatchView | WatchView<Criteria, Listing>; kind: "career" | "housing" }) {
+function Recap({ view, kind }: { view: WatchView | WatchView<Criteria, HousingWatchResult>; kind: "career" | "housing" }) {
   if (!view.active && !view.runs.length && !view.offerCount) return null;
   const latest = view.runs[0];
-  const unit = kind === "housing" ? "annonce" : "offre";
+  const unit = kind === "housing" ? "résultat" : "offre";
   return <div className={styles.tile}>
     <h3>{kind === "housing" ? "Logement" : "Stages et emplois"}</h3>
     {view.unreadRuns > 0 ? <p>J’ai lancé {view.unreadRuns} recherche{view.unreadRuns > 1 ? "s" : ""} depuis ta dernière lecture et ajouté {view.unread} {unit}{view.unread > 1 ? "s" : ""}.</p> :
       <p>{view.active ? "Ta veille est active." : "Ta veille est en pause."} {view.offerCount > 0 && `${view.offerCount} ${unit}(s) restent consultables.`}</p>}
     {view.offers.some(({ discovered }) => discovered > view.seen) &&
-      <ul>{view.offers.filter(({ discovered }) => discovered > view.seen).map(({ offer }) => <li key={offer.id ?? offer.url}>
+      <ul>{view.offers.filter(({ discovered }) => discovered > view.seen).map(({ offer }) => <li key={("id" in offer ? offer.id : undefined) ?? offer.url}>
         {offer.title}{"employer" in offer ? " · " + offer.employer : offer.location ? " · " + offer.location : ""}
+        {"kind" in offer && " · Piste à consulter"}
       </li>)}</ul>}
     {latest?.notice && <p>{latest.notice}</p>}
     <a className={styles.action} href={kind === "housing" ? housingWatchHref : watchHref}>
-      {kind === "housing" ? "Voir les annonces logement" : "Voir les offres et l’activité"}
+      {kind === "housing" ? "Voir les résultats logement" : "Voir les offres et l’activité"}
     </a>
   </div>;
 }
 
 export function WatchSummary() {
   const [view, setView] = useState<WatchView>();
-  const [housing, setHousing] = useState<WatchView<Criteria, Listing>>();
+  const [housing, setHousing] = useState<WatchView<Criteria, HousingWatchResult>>();
   const [locked, setLocked] = useState(false);
   useEffect(() => {
     let current: AbortController | undefined;
@@ -40,7 +41,7 @@ export function WatchSummary() {
       current = controller;
       void Promise.allSettled([
         watchApi<WatchView>(undefined, "?summary=1", controller.signal),
-        watchApi<WatchView<Criteria, Listing>>(undefined, "?summary=1", controller.signal, "housing"),
+        watchApi<WatchView<Criteria, HousingWatchResult>>(undefined, "?summary=1", controller.signal, "housing"),
       ]).then(([careerResult, housingResult]) => {
         if (controller.signal.aborted) return;
         setView(careerResult.status === "fulfilled" ? careerResult.value : undefined);

@@ -1,7 +1,8 @@
 import "server-only";
 import { CanvaError } from "../canva/server";
 import { createWatch } from "../career/watch";
-import { matchListing, readCriteria, type Criteria, type Listing } from "./contract";
+import { readCriteria, refineListings, type Criteria, type HousingWatchResult } from "./contract";
+import { immojeuneReference } from "./discovery";
 import { HousingError, interpretHousing, searchHousingListings } from "./providers";
 
 export function housingWatchCriteria(input: unknown): Criteria {
@@ -27,19 +28,23 @@ export async function housingWatchFromChat(text: string, initial: Criteria, sign
   return housingWatchCriteria(updated);
 }
 
-export const housingWatch = createWatch<Criteria, Listing>("housing-watch", async (criteria) => {
+function resultIdentity(offer: HousingWatchResult) {
+  if (!("kind" in offer)) return offer.id ?? offer.url;
+  const reference = immojeuneReference(new URL(offer.url));
+  return reference ? "immojeune:" + reference : offer.url;
+}
+
+export const housingWatch = createWatch<Criteria, HousingWatchResult>("housing-watch", async (criteria) => {
   try {
     const saved = housingWatchCriteria(criteria);
     const result = await searchHousingListings(saved);
-    const offers = result.listings.filter((offer) => !matchListing(offer, saved).rejected);
-    if (!offers.length && result.leads.length) return {
-      offers, notice: "La recherche a abouti. Les sites ont renvoyé des pistes, mais aucune annonce correspondant aux critères n’a pu être vérifiée.",
-    };
-    return { offers };
+    const listings = refineListings(result.listings, saved, {}).sort((a, b) => b.match.score - a.match.score).map(({ item }) => item);
+    const verified = new Set(listings.map(resultIdentity));
+    return { offers: [...listings, ...result.leads.filter((lead) => !verified.has(resultIdentity(lead)))] };
   } catch (error) {
     if (error instanceof HousingError) return { offers: [], notice: error.watchNotice ?? error.message };
     if (error instanceof CanvaError) return { offers: [], notice: "Les critères enregistrés sont incomplets ou invalides. Vérifie-les dans les paramètres de la veille." };
     console.error("[housing-watch] Erreur interne pendant la recherche", { errorType: error instanceof TypeError ? "TypeError" : "unknown" });
     throw error;
   }
-}, (offer) => offer.id ?? offer.url);
+}, resultIdentity, (previous, next) => "kind" in previous && !("kind" in next));
