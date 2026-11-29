@@ -1,12 +1,17 @@
 export const baseCategories = ["Logement", "Alimentation", "Transport", "Santé", "Études", "Laverie", "Loisirs", "Autres"];
 export const periods = { day: "Jour", week: "Semaine", month: "Mois", year: "Année" } as const;
 export type Period = keyof typeof periods;
+export type PurchaseOrigin = { merchant?: string; url?: string; quantity: string; price: "published" | "estimate"; cents: number };
 export type Operation = {
   id: string; label: string; category: string; date: string; cents: number; type: "income" | "expense";
-  planned: boolean; aidId?: string;
+  planned: boolean; aidId?: string; purchase?: PurchaseOrigin;
 };
 export type Envelope = { month: string; category: string; cents: number };
-export type MoneyDraft = { label: string; category: string; date: string; amount: string; type: Operation["type"]; planned: boolean; aidId?: string };
+export type MoneyDraft = { label: string; category: string; date: string; amount: string; type: Operation["type"]; planned: boolean; aidId?: string; purchase?: PurchaseOrigin };
+
+export function purchasePriceLabel(price: PurchaseOrigin["price"]) {
+  return price === "published" ? "Prix publié" : "Estimation";
+}
 
 export function moneyCents(input: string) {
   const text = input.trim().replace(",", ".");
@@ -67,10 +72,12 @@ const csvField = (field: string) => {
 export function budgetCsv(operations: Operation[], envelopes: Envelope[]) {
   const amount = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
   const rows = [
-    ["Type", "Date ou mois", "Libellé", "Catégorie", "Statut", "Montant (EUR)"],
+    ["Type", "Date ou mois", "Libellé", "Catégorie", "Statut", "Montant (EUR)", "Enseigne", "Source", "Quantité", "Origine du prix", "Montant proposé (EUR)"],
     ...operations.map((entry) => [entry.type === "income" ? "Entrée" : "Dépense", entry.date, entry.label, entry.category,
-      entry.planned ? "Prévue" : "Enregistrée", amount(entry.cents)]),
-    ...envelopes.map((entry) => ["Enveloppe", entry.month, entry.category, entry.category, "Plafond", amount(entry.cents)]),
+      entry.planned ? "Prévue" : "Enregistrée", amount(entry.cents), entry.purchase?.merchant ?? "", entry.purchase?.url ?? "",
+      entry.purchase?.quantity ?? "", entry.purchase ? purchasePriceLabel(entry.purchase.price) : "",
+      entry.purchase ? amount(entry.purchase.cents) : ""]),
+    ...envelopes.map((entry) => ["Enveloppe", entry.month, entry.category, entry.category, "Plafond", amount(entry.cents), "", "", "", "", ""]),
   ];
   return "\ufeff" + rows.map((row) => row.map(csvField).join(";")).join("\r\n") + "\r\n";
 }

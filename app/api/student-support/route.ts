@@ -54,7 +54,9 @@ function shopping(input: Record<string, unknown>): ShoppingRequest {
   const city = cleanText(input.city, 70), postcode = cleanText(input.postcode, 5);
   const request = cleanText(input.request, 450);
   if (!city || !request || (postcode && !/^\d{5}$/.test(postcode))) throw new SupportError("Indique une commune et ce que tu recherches.", 400);
-  return { city, postcode, request, mode: input.mode === "laundry" ? "laundry" : "groceries",
+  const mode = input.mode === "laundry" || input.mode === "general" ? input.mode : "groceries";
+  const category = mode === "general" ? cleanText(input.category, 42) || "Autres" : mode === "laundry" ? "Laverie" : "Alimentation";
+  return { city, postcode, request, mode, category,
     diet: cleanText(input.diet, 95), days: inRange(input.days, 1, 14) ? input.days : 7,
     people: inRange(input.people, 1, 12) ? input.people : 1, budget: inRange(input.budget, 1, 10000000) ? input.budget : null,
     preferred: selected(input.preferred), excluded: selected(input.excluded), website: typeof input.website === "string" ? input.website.slice(0, 280).trim() : "",

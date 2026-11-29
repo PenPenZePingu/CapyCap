@@ -3,7 +3,7 @@
 import { Download, Pencil, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { downloadBlob } from "../../lib/personal/pdf";
-import { baseCategories, budgetCsv, chartSeries, money, moneyCents, periods, today, totals, validDate, windowFor,
+import { baseCategories, budgetCsv, chartSeries, money, moneyCents, periods, purchasePriceLabel, today, totals, validDate, windowFor,
   type MoneyDraft, type Operation, type Period } from "../../lib/student-support/budget";
 import { updateSupport, useStudentSupport } from "../../lib/student-support/store";
 import styles from "./student-support.module.css";
@@ -37,7 +37,7 @@ export function BudgetPanel({ draft, setDraft }: { draft: MoneyDraft; setDraft: 
       setNotice("Vérifie le libellé, la date et le montant de l’opération."); return;
     }
     const item: Operation = { id: editing ?? crypto.randomUUID(), label: draft.label.trim(), category: draft.category,
-      date: draft.date, type: draft.type, planned: draft.planned, aidId: draft.aidId, cents };
+      date: draft.date, type: draft.type, planned: draft.planned, aidId: draft.aidId, purchase: draft.purchase, cents };
     if (!updateSupport((latest) => ({ ...latest, entries: [item, ...latest.entries.filter(({ id }) => id !== item.id)] }))) {
       setNotice("Impossible d’enregistrer cette opération dans ce navigateur."); return;
     }
@@ -115,7 +115,7 @@ export function BudgetPanel({ draft, setDraft }: { draft: MoneyDraft; setDraft: 
           <div className={styles.fields}>
             <label>Type<select value={draft.type} onChange={(e) => {
               const type = e.target.value as MoneyDraft["type"];
-              setDraft({ ...draft, type, category: type === "income" ? "Revenus" : "Alimentation", aidId: undefined });
+              setDraft({ ...draft, type, category: type === "income" ? "Revenus" : "Alimentation", aidId: undefined, purchase: undefined });
             }}><option value="expense">Dépense</option><option value="income">Entrée d’argent</option></select></label>
             <label>Libellé<input value={draft.label} onChange={(e) => update("label", e.target.value)} required maxLength={120} /></label>
             <label>Montant (€)<input inputMode="decimal" value={draft.amount} onChange={(e) => update("amount", e.target.value)} required placeholder="0,00" /></label>
@@ -155,7 +155,16 @@ export function BudgetPanel({ draft, setDraft }: { draft: MoneyDraft; setDraft: 
     <section className={styles.panel}>
       <h2>Opérations de la période</h2>
       {current.length ? <ul className={styles.transactions}>{current.map((entry) => <li key={entry.id}>
-        <div><strong>{entry.label}</strong><small>{entry.date} · {entry.category}{entry.planned && " · Prévue"}</small></div>
+        <div>
+          <strong>{entry.label}</strong>
+          <small>{entry.date} · {entry.category}{entry.planned && " · Prévue"}</small>
+          {entry.purchase && <small>
+            {entry.purchase.quantity} · {entry.purchase.url?.startsWith("https://") ?
+              <a href={entry.purchase.url} target="_blank" rel="noopener noreferrer">{entry.purchase.merchant ?? "Voir la source"}</a> :
+              entry.purchase.merchant ?? "Enseigne non renseignée"} · {purchasePriceLabel(entry.purchase.price)}
+            {entry.purchase.cents !== entry.cents && " · Montant proposé " + money(entry.purchase.cents)}
+          </small>}
+        </div>
         <span className={styles[entry.type]}>{entry.type === "income" ? "+" : "−"} {money(entry.cents)}</span>
         <div className={styles.row}>
           {entry.planned && <button type="button" onClick={() => {

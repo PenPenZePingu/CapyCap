@@ -41,7 +41,7 @@ export function StudentSupport() {
         <button type="button" aria-pressed={shopping} onClick={() => setShopping(true)}>Conseils d’achat</button>
       </div>
       <div hidden={shopping}><BudgetPanel key={prefill} draft={draft} setDraft={setDraft} /></div>
-      <div hidden={!shopping}><ShoppingPanel importPurchase={(label, category, cents) => prepare({ label, category, amount: (cents / 100).toFixed(2) })} /></div>
+      <div hidden={!shopping}><ShoppingPanel openBudget={() => setShopping(false)} /></div>
     </div>
   </div>;
 }
