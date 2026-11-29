@@ -18,6 +18,10 @@ const consentMessages: Record<string, string> = {
   "resume-failed": "Le retour de Canva a échoué. Vérifie le callback Preview et les autorisations de l’application.",
 };
 
+class ResumeRequestError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 async function send(action: string, body: object, signal: AbortSignal) {
   const response = await fetch(api, {
     method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
@@ -25,7 +29,7 @@ async function send(action: string, body: object, signal: AbortSignal) {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => undefined);
-    throw new Error(typeof data?.error === "string" ? data.error : "La requête CV a échoué.");
+    throw new ResumeRequestError(response.status, typeof data?.error === "string" ? data.error : "La requête CV a échoué.");
   }
   return response;
 }
@@ -90,7 +94,10 @@ export function CanvaResume({ source, profile, target }: { source: string; profi
     setBusy(true); setMessage("");
     try { await task(controller.signal); }
     catch (error) {
-      if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : "La génération du CV a échoué.");
+      if (!controller.signal.aborted) {
+        if (error instanceof ResumeRequestError && error.status === 410) setAccess("authorize");
+        setMessage(error instanceof Error ? error.message : "La génération du CV a échoué.");
+      }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
       operation.current = null;

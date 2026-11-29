@@ -32,7 +32,7 @@ function basic(config: Config) {
   return { Authorization: "Basic " + Buffer.from(config.clientId + ":" + config.clientSecret).toString("base64") };
 }
 
-async function exchange(config: Config, fields: Record<string, string>): Promise<Tokens> {
+async function exchange(config: Config, fields: Record<string, string>, requestedScopes: string[]): Promise<Tokens> {
   const response = await fetch(api + "/oauth/token", {
     method: "POST", headers: basic(config), body: new URLSearchParams(fields),
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(9000),
@@ -44,12 +44,18 @@ async function exchange(config: Config, fields: Record<string, string>): Promise
       throw new CanvaError(410, "L’autorisation Canva a expiré. Reconnecte ton compte.");
     throw new CanvaError(502, "Canva a refusé l’autorisation. Vérifie les réglages de ton application.");
   }
-  if (typeof data?.access_token !== "string" || typeof data.refresh_token !== "string" ||
+  if (typeof data?.access_token !== "string" || !data.access_token.trim() ||
+      typeof data.refresh_token !== "string" || !data.refresh_token.trim() ||
       typeof data.expires_in !== "number" || !Number.isFinite(data.expires_in) || data.expires_in <= 0 ||
-      typeof data.scope !== "string") throw new CanvaError(502, "Canva a renvoyé une autorisation incomplète.");
-  const scopes = data.scope as string;
+      (data.scope !== undefined && typeof data.scope !== "string")) {
+    if (fields.grant_type === "refresh_token")
+      throw new CanvaError(410, "Canva n’a pas fourni de nouveaux jetons utilisables. Réautorise la connexion.");
+    throw new CanvaError(502, "Canva a renvoyé une autorisation incomplète.");
+  }
+  // OAuth omits scope when the grant is unchanged. A returned scope can only narrow local access.
+  const scope = typeof data.scope === "string" ? data.scope.split(/\s+/) : requestedScopes;
   return { access: data.access_token, refresh: data.refresh_token, until: Date.now() + data.expires_in * 1000,
-    scopes: scopes.split(/\s+/).filter(Boolean) };
+    scopes: requestedScopes.filter((item) => scope.includes(item)) };
 }
 
 async function generation(config: Config) {
@@ -96,12 +102,11 @@ export async function complete(config: Config, session: string, params: URLSearc
   const target = isResume ? resumeConfig(config) : config;
   const exchangeAttempt = locked(target, async (lease) => {
     if (attempt.generation !== await generation(target)) return isResume ? "resume-failed" : "failed";
-    const tokens = await exchange(target, { grant_type: "authorization_code", code,
-      code_verifier: attempt.verifier, redirect_uri: config.redirect.href });
     const allowed = isResume ? resumeScopes : attempt.create ? [listScope, createScope] : [listScope];
+    const tokens = await exchange(target, { grant_type: "authorization_code", code,
+      code_verifier: attempt.verifier, redirect_uri: config.redirect.href }, allowed);
     if (isResume && !allowed.every((scope) => tokens.scopes.includes(scope))) return "resume-scope";
     if (!isResume && !tokens.scopes.includes(listScope)) throw new CanvaError(403, "L’autorisation de lecture Canva est nécessaire.");
-    tokens.scopes = tokens.scopes.filter((scope) => allowed.includes(scope));
     await storeTokens(target, lease, tokens, true);
     return isResume ? "resume-connected" : "connected";
   });
@@ -130,15 +135,14 @@ export async function resumeAccess<T>(config: Config, task: (access: string) => 
       throw new CanvaError(409, "Autorise Canva pour le CV depuis cet onglet.");
     if (tokens.until <= Date.now() + 60_000) {
       try {
-        const renewed = await exchange(config, { grant_type: "refresh_token", refresh_token: tokens.refresh });
-        tokens = { ...renewed, scopes: renewed.scopes.filter((scope) => resumeScopes.includes(scope)) };
+        tokens = await exchange(config, { grant_type: "refresh_token", refresh_token: tokens.refresh }, tokens.scopes);
       } catch (error) {
         if (error instanceof CanvaError && error.status === 410) await storeTokens(config, lease, null, true);
         throw error;
       }
       await storeTokens(config, lease, tokens);
       if (!resumeScopes.every((scope) => tokens?.scopes.includes(scope)))
-        throw new CanvaError(403, "Autorise à nouveau Canva pour les CV.");
+        throw new CanvaError(410, "Les permissions Canva ont changé. Autorise à nouveau Canva pour le CV.");
     }
     try { return await task(tokens.access); }
     catch (error) {
@@ -175,9 +179,7 @@ export async function designs(config: Config, input: { continuation?: string; ti
     if (!tokens.scopes.includes(scope)) throw new CanvaError(403, "Autorise cette action dans Canva.");
     if (tokens.until <= Date.now() + 60000) {
       try {
-        const renewed = await exchange(config, { grant_type: "refresh_token", refresh_token: tokens.refresh });
-        const previousScopes = tokens.scopes;
-        tokens = { ...renewed, scopes: renewed.scopes.filter((scope) => previousScopes.includes(scope)) };
+        tokens = await exchange(config, { grant_type: "refresh_token", refresh_token: tokens.refresh }, tokens.scopes);
       }
       catch (error) {
         if (error instanceof CanvaError && error.status === 410) await storeTokens(config, lease, null);
