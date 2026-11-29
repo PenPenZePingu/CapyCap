@@ -1,11 +1,22 @@
 import type { CareerCriteria, Opportunity } from "./contract";
 
-export const watchInterval = 6 * 60 * 60 * 1000;
+export const watchFrequencies = [10, 30, 60, 120, 180, 360, 720, 1440] as const;
+export type WatchFrequency = (typeof watchFrequencies)[number];
+export const defaultWatchFrequency: WatchFrequency = 360;
+export const watchTickMinutes = 5;
+
+export function isWatchFrequency(value: unknown): value is WatchFrequency {
+  return watchFrequencies.some((frequency) => frequency === value);
+}
+
+export function watchFrequencyLabel(minutes: WatchFrequency) {
+  return minutes < 60 ? `${minutes} min` : `${minutes / 60} h`;
+}
 export const watchHref = "/rubriques/emploi?onglet=veille#career-watch";
 export type WatchOffer = { offer: Opportunity; discovered: number; criteria: CareerCriteria };
 export type WatchRun = { at: number; found: number; added: number; mode: "scheduled" | "manual"; notice?: string };
 export type WatchView = {
-  active: boolean; configured: boolean; criteria?: CareerCriteria; mode?: "criteria" | "profile";
+  active: boolean; configured: boolean; frequency: WatchFrequency; criteria?: CareerCriteria; mode?: "criteria" | "profile";
   offers: WatchOffer[]; runs: WatchRun[]; seen: number; nextAt: number; snapshot: number;
   unread: number; unreadRuns: number; offerCount: number;
 };

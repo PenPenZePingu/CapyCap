@@ -4,10 +4,10 @@ import { CanvaError, readPrimary, redis, seal, secret, unseal, type Config } fro
 import { careerJson } from "./assistant";
 import { readCareerCriteria, type CareerCriteria } from "./contract";
 import { searchCareerOpportunities } from "./opportunities";
-import { watchInterval, type WatchOffer, type WatchRun, type WatchView } from "./watch-contract";
+import { defaultWatchFrequency, watchTickMinutes, type WatchFrequency, type WatchOffer, type WatchRun, type WatchView } from "./watch-contract";
 
 type State = {
-  epoch: string; active: boolean; criteria?: CareerCriteria; mode?: "criteria" | "profile";
+  epoch: string; active: boolean; frequency?: WatchFrequency; criteria?: CareerCriteria; mode?: "criteria" | "profile";
   offers: WatchOffer[]; runs: WatchRun[]; seen: number; nextAt: number;
 };
 
@@ -15,6 +15,14 @@ const key = "career-watch";
 const empty: State = { epoch: "", active: false, offers: [], runs: [], seen: 0, nextAt: 0 };
 const compareAndSet = "local v=redis.call('GET',KEYS[1]); if (v or '')~=ARGV[1] then return 0 end; redis.call('SET',KEYS[1],ARGV[2]); return 1";
 const unlock = "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end; return 0";
+const minute = 60_000;
+const tick = watchTickMinutes * minute;
+
+function nextSearch(at: number, frequency: WatchFrequency, scheduled = false) {
+  // Anchor scheduled runs to the trigger's time slot so normal execution latency doesn't skip the next slot.
+  const slot = scheduled ? Math.floor(at / tick) : Math.ceil(at / tick);
+  return slot * tick + frequency * minute;
+}
 
 export function watchConfigured() {
   return (process.env.CAREER_WATCH_SECRET?.length ?? 0) >= 32;
@@ -42,7 +50,8 @@ async function update(config: Config, change: (state: State) => State) {
 export async function watchView(config: Config, summary = false, offset = 0): Promise<WatchView> {
   const { state } = await get(config);
   return {
-    active: state.active, configured: watchConfigured(), criteria: state.criteria, mode: state.mode,
+    active: state.active, configured: watchConfigured(), frequency: state.frequency ?? defaultWatchFrequency,
+    criteria: state.criteria, mode: state.mode,
     offers: summary ? state.offers.slice(0, 3) : state.offers.slice(offset, offset + 18),
     runs: state.runs.slice(0, summary ? 3 : 20), offerCount: state.offers.length,
     seen: state.seen, nextAt: state.nextAt, snapshot: Date.now(),
@@ -53,6 +62,13 @@ export async function watchView(config: Config, summary = false, offset = 0): Pr
 
 export function startWatch(config: Config, criteria: CareerCriteria, mode: "criteria" | "profile") {
   return update(config, (state) => ({ ...state, epoch: secret(), active: true, criteria, mode, nextAt: 0 }));
+}
+
+export function setWatchFrequency(config: Config, frequency: WatchFrequency) {
+  const now = Date.now();
+  return update(config, (state) => frequency === (state.frequency ?? defaultWatchFrequency) ? state : {
+    ...state, frequency, nextAt: state.active ? nextSearch(now, frequency) : 0,
+  });
 }
 
 export function stopWatch(config: Config) {
@@ -110,8 +126,9 @@ export async function runWatch(config: Config, mode: WatchRun["mode"]) {
         discovered: at, criteria,
       }));
       const run = { at, mode, found: offers.length, added: newOffers.length, notice };
+      const keepNext = current.nextAt !== state.nextAt || (mode === "manual" && current.nextAt > 0);
       return { ...current, offers: [...newOffers, ...current.offers], runs: [run, ...current.runs],
-        nextAt: at + watchInterval };
+        nextAt: keepNext ? current.nextAt : nextSearch(now, current.frequency ?? defaultWatchFrequency, mode === "scheduled") };
     });
     return updated.epoch === state.epoch ? "done" : "inactive";
   } finally {

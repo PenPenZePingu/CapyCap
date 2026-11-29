@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { CanvaError, failure, getConfig, json, requestObject, requireSession, sameOrigin } from "../../../../lib/canva/server";
 import { CareerError } from "../../../../lib/career/opportunities";
-import { markWatchSeen, proposeWatchCriteria, runWatch, startWatch, stopWatch, watchCriteria, watchPreview, watchView } from "../../../../lib/career/watch";
+import { markWatchSeen, proposeWatchCriteria, runWatch, setWatchFrequency, startWatch, stopWatch, watchCriteria, watchPreview, watchView } from "../../../../lib/career/watch";
+import { isWatchFrequency } from "../../../../lib/career/watch-contract";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -32,6 +33,10 @@ export async function POST(request: NextRequest) {
     }
     if (body.action === "start" && (body.mode === "profile" || body.mode === "criteria")) await startWatch(config, watchCriteria(body.criteria), body.mode);
     else if (body.action === "stop") await stopWatch(config);
+    else if (body.action === "frequency") {
+      if (!isWatchFrequency(body.frequency)) throw new CanvaError(400, "Choisis une fréquence proposée dans l’onglet Veille.");
+      await setWatchFrequency(config, body.frequency);
+    }
     else if (body.action === "seen" && typeof body.snapshot === "number" && Number.isFinite(body.snapshot)) await markWatchSeen(config, body.snapshot);
     else if (body.action === "run") {
       const outcome = await runWatch(config, "manual");

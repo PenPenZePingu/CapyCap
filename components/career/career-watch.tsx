@@ -6,7 +6,7 @@ import type { CareerCriteria, Opportunity } from "../../lib/career/contract";
 import { confirmedFacts } from "../../lib/career/document";
 import { matchOpportunity } from "../../lib/career/matching";
 import { watchApi, watchEvent, WatchRequestError } from "../../lib/career/watch-client";
-import type { WatchView } from "../../lib/career/watch-contract";
+import { isWatchFrequency, watchFrequencies, watchFrequencyLabel, type WatchView } from "../../lib/career/watch-contract";
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { favoriteKey, saveOpportunity, setFavorite } from "../../lib/personal/workspace";
 import { SettingsButton } from "../settings-panel";
@@ -147,7 +147,23 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
           if (event.target.checked) activate(criteria);
           else void deactivate();
         }} /> Activer la veille stages et emplois</label>
-      <p>{view.active ? "Veille active" : "Veille en pause"} · Une recherche toutes les six heures quand le déclencheur est configuré.</p>
+      <label>Fréquence de la veille<select value={view.frequency} disabled={busy || stopping} onChange={(event) => {
+        const frequency = Number(event.target.value);
+        if (!isWatchFrequency(frequency)) return;
+        void mutate(async (signal) => {
+          const updated = await watchApi<WatchView>({ action: "frequency", frequency }, "", signal);
+          setView(updated);
+          setOffset(updated.offers.length);
+          setMessage("Fréquence enregistrée.");
+          window.dispatchEvent(new Event(watchEvent));
+        });
+      }}>
+        {watchFrequencies.map((frequency) => <option key={frequency} value={frequency}>
+          {frequency === 60 ? "Toutes les heures" : `Toutes les ${watchFrequencyLabel(frequency)}`}
+        </option>)}
+      </select></label>
+      <p>{view.active ? "Veille active" : "Veille en pause"} · Fréquence prévue {watchFrequencyLabel(view.frequency)}.</p>
+      {view.active && view.configured && view.nextAt > 0 && <p>Prochaine recherche prévue le {dateLabel(view.nextAt)}.</p>}
       {!view.configured && <p>Le déclencheur automatique reste à configurer. Tu peux déjà lancer une recherche manuelle dans cet onglet.</p>}
       {view.configured && view.active && !view.runs.some((run) => run.mode === "scheduled") &&
         <p>En attente de la première recherche automatique confirmée.</p>}

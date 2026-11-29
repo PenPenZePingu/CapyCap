@@ -6,7 +6,7 @@ La veille est réservée au pilote propriétaire sur `feature/cappycap-visual-re
 
 1. Dans les variables **Preview** de Vercel, ajouter `CAREER_WATCH_SECRET` pour la branche. La valeur doit être un secret dédié aléatoire de 32 caractères au minimum. Par exemple, générer une valeur avec `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. Enregistrer et redéployer la Preview.
 2. Dans les réglages Vercel du projet, créer un **Protection Bypass for Automation**. Conserver la protection Vercel et garder la valeur privée. [Protection Vercel pour l’automatisation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)
-3. Dans un planificateur HTTP, par exemple QStash du compte Upstash existant, créer une tâche **POST** vers `https://cappycap-canva-preview.vercel.app/api/career/watch/tick`. Programmer `*/30 * * * *`. Les callbacks vérifient si la veille est active et si la recherche est due. Cappy lance au maximum une recherche automatique toutes les six heures environ.
+3. Dans un planificateur HTTP, par exemple QStash du compte Upstash existant, créer une tâche **POST** vers `https://cappycap-canva-preview.vercel.app/api/career/watch/tick`. Programmer `*/5 * * * *` pour prendre en charge la fréquence minimale de 10 minutes. Si une tâche existe avec `*/30 * * * *`, modifier son planning. Le déclencheur vérifie si la veille est active et si la recherche est due. La fréquence choisie dans CappyCap (10 min à 24 h) détermine quand une recherche part. Le contrôle toutes les cinq minutes ne lance pas une recherche à chaque appel.
 4. Configurer les en-têtes de la requête destinée à CappyCap dans le planificateur.
 
 | En-tête de destination | Valeur |
