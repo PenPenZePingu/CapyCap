@@ -23,13 +23,19 @@ export async function careerJson(system: string, context: unknown, signal: Abort
       signal: AbortSignal.any([signal, AbortSignal.timeout(14_000)]),
       body: JSON.stringify({ model, response_format: { type: "json_object" }, max_completion_tokens: maxTokens, temperature: 0,
         ...(model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low" } : {}),
-        messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(context) }] }),
+        messages: [{ role: "system", content: "Réponds uniquement avec un objet JSON valide, sans Markdown.\n" + system },
+          { role: "user", content: JSON.stringify(context) }] }),
     });
   } catch { throw new CareerError("Groq ne répond pas. Réessaie dans un instant."); }
   if (!response.ok) {
-    await response.body?.cancel();
+    const payload: unknown = await response.json().catch(() => undefined);
+    const error = isRecord(payload) && isRecord(payload.error) ? payload.error : undefined;
     if (response.status === 429) throw new CareerError("Quota Groq atteint. Réessaie plus tard.", 429);
     if ([401, 403].includes(response.status)) throw new CareerError("Accès Groq refusé pour cet environnement.", 503);
+    if (response.status === 400 && error?.code === "json_validate_failed")
+      throw new CareerError("Groq n’a pas pu structurer sa réponse en JSON. Relance l’analyse ou raccourcis le texte si l’erreur revient.", 502);
+    if (response.status === 400 && error?.code === "context_length_exceeded")
+      throw new CareerError("Le texte et les consignes dépassent la limite du modèle Groq. Raccourcis le parcours ou l’offre.", 422);
     throw new CareerError("Groq n’a pas pu traiter cette demande (HTTP " + response.status + ").");
   }
   const data: unknown = await response.json();
