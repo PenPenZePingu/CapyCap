@@ -1,0 +1,15 @@
+.switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  gap: .25rem;
+  padding: .25rem;
+  border: var(--capy-outline);
+  border-radius: 1rem;
+  background: var(--capy-cream);
+}
+
+.switch button[type="button"] { min-width: 5.4rem; border-color: transparent; background: transparent; }
+.switch button[type="button"][aria-pressed="true"] { background: var(--capy-lavender); color: var(--plum-dark); }

@@ -6,6 +6,7 @@ import { ArrowUpRight, House, LocateFixed, SlidersHorizontal } from "lucide-reac
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { readPreference, subscribeToPreferences, usePreference } from "../../lib/preferences";
 import { SettingsButton } from "../settings-panel";
+import { SearchModeSwitch, type SearchMode } from "../search-mode-switch";
 import { choices, fields, localFields, matchListing, optionalFields, readCriteria, refineListings,
   type Coordinates, type Criteria, type Field, type Intent, type Listing, type SearchResults } from "../../lib/housing/contract";
 import { fold } from "../../lib/housing/suggestions";
@@ -123,18 +124,9 @@ function ListingMap({ listings }: { listings: Listing[] }) {
   </details>;
 }
 
-type SearchMode = "manual" | "watch";
-
 function subscribeToWatchLink(callback: () => void) {
   window.addEventListener("hashchange", callback);
   return () => window.removeEventListener("hashchange", callback);
-}
-
-function ModeSwitch({ label, value, onChange }: { label: string; value: SearchMode; onChange: (next: SearchMode) => void }) {
-  return <div className={styles.modeSwitch} role="group" aria-label={label}>
-    <button type="button" aria-pressed={value === "manual"} onClick={() => onChange("manual")}>Manuel</button>
-    <button type="button" aria-pressed={value === "watch"} onClick={() => onChange("watch")}>Veille</button>
-  </div>;
 }
 
 export function HousingSearch() {
@@ -465,7 +457,7 @@ export function HousingSearch() {
           <span className={styles.panelIcon}><House size={25} aria-hidden="true" /></span>
           <h2 id="housing-form-title">Recherche de logement</h2>
         </div>
-        <ModeSwitch label="Mode de recherche" value={searchMode} onChange={setSearchMode} />
+        <SearchModeSwitch label="Mode de recherche" value={searchMode} onChange={setSearchMode} />
         {searchMode === "watch" ? <HousingWatchSearch watch={watch} initial={criteria.anchor === choices.anchor[0] ? {} : criteria}
           showResults={() => setResultMode("watch")} /> : <form ref={form} onSubmit={(event) => {
           event.preventDefault();
@@ -546,7 +538,7 @@ export function HousingSearch() {
       aria-busy={resultMode === "manual" ? searching : watch.busy}>
       <div className={styles.resultsHeader}>
         <h2 id="housing-results-title">Résultats logement</h2>
-        <ModeSwitch label="Source des résultats" value={resultMode} onChange={setResultMode} />
+        <SearchModeSwitch label="Source des résultats" value={resultMode} onChange={setResultMode} />
       </div>
       {resultMode === "watch" ? <HousingWatchResults watch={watch} favorite={isFavorite}
         compared={(item) => compare.some((listing) => sameListing(listing, item))}
