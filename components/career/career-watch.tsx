@@ -1,6 +1,5 @@
 "use client";
 
-import { Radar } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CareerCriteria, Opportunity } from "../../lib/career/contract";
 import { confirmedFacts } from "../../lib/career/document";
@@ -19,17 +18,8 @@ const dateLabel = (date: number) => new Date(date).toLocaleString("fr-FR", { dat
 const summarize = (value: string) => value.replace(/\bhttps?:\/\/\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+?\d[\d .()-]{8,}\d/gi, "").trim();
 const cleaned = (criteria: CareerCriteria) => Object.fromEntries(Object.entries(criteria).filter(([, value]) => value !== "")) as CareerCriteria;
 
-export function CareerWatch({ initialCriteria, initialText, select }: {
-  initialCriteria: CareerCriteria; initialText?: string; select: (offer: Opportunity) => void;
-}) {
-  const workspace = useWorkspace();
+export function useCareerWatch(enabled: boolean) {
   const [view, setView] = useState<WatchView>();
-  const [criteria, setCriteria] = useState(initialCriteria);
-  const [mode, setMode] = useState<"criteria" | "profile">("criteria");
-  const [text, setText] = useState(initialText ?? "");
-  const [includeProfile, setIncludeProfile] = useState(true);
-  const [cv, setCv] = useState("");
-  const [consent, setConsent] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [locked, setLocked] = useState(false);
   const [problem, setProblem] = useState("");
@@ -39,16 +29,9 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
   const [offset, setOffset] = useState(0);
   const saving = useRef(false);
   const current = useRef<AbortController | null>(null);
-  const cvs = Object.values(workspace.documents).filter(({ kind }) => kind === "cv");
-  const evidence = summarize([
-    ...(includeProfile ? confirmedFacts(workspace.profile).map(({ text }) => text) : []),
-    ...(cv && workspace.documents[cv] ? workspace.documents[cv].draft.sections
-      .filter(({ title }) => title.trim() && !/contact|coordonn|identit/i.test(title)).map(({ title, body }) => title + "\n" + body) : []),
-  ].join("\n")).slice(0, 6500);
-
   useEffect(() => {
+    if (!enabled) return;
     let controller: AbortController | undefined;
-    let first = true;
     function refresh() {
       controller?.abort();
       const request = new AbortController();
@@ -57,9 +40,6 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
         if (request.signal.aborted) return;
         setView(result);
         setOffset(result.offers.length);
-        if (first && result.criteria) setCriteria(result.criteria);
-        if (first && result.mode) setMode(result.mode);
-        first = false;
         setUnlocked(true);
         setLocked(false);
         setProblem("");
@@ -73,8 +53,10 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
     }
     refresh();
     window.addEventListener(watchEvent, refresh);
-    return () => { controller?.abort(); current.current?.abort(); window.removeEventListener(watchEvent, refresh); };
-  }, []);
+    return () => { controller?.abort(); window.removeEventListener(watchEvent, refresh); };
+  }, [enabled]);
+
+  useEffect(() => () => current.current?.abort(), []);
 
   async function mutate(task: (signal: AbortSignal) => Promise<void>) {
     if (saving.current) return;
@@ -105,7 +87,7 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
     window.dispatchEvent(new Event(watchEvent));
   }
 
-  function activate(next: CareerCriteria) {
+  function activate(next: CareerCriteria, mode: "criteria" | "profile") {
     void mutate(async (signal) => {
       const updated = await watchApi<WatchView>({ action: "start", mode, criteria: cleaned(next) }, "", signal);
       setView(updated);
@@ -137,15 +119,54 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
     } finally { setStopping(false); setBusy(false); }
   }
 
-  return <section id="career-watch" className={styles.panel} aria-labelledby="career-watch-title">
-    <div className={styles.header}><Radar size={29} aria-hidden="true" /><h2 id="career-watch-title">Veille Cappy</h2></div>
-    {!view && !problem && <p role="status">Chargement de la veille…</p>}
-    {problem && <p role="alert">{problem}</p>}
-    {locked && <SettingsButton label="Ouvrir les paramètres pour déverrouiller la veille" />}
-    {unlocked && view && <>
+  return { view, unlocked, locked, problem, message, busy, stopping, offset, setView, setOffset, setMessage, mutate, searchNow, activate, seen, deactivate };
+}
+
+type Watch = ReturnType<typeof useCareerWatch>;
+
+function WatchStatus({ watch }: { watch: Watch }) {
+  if (watch.locked) return <div className={styles.stack}>
+    <p>Ouvre ta session propriétaire pour utiliser la veille.</p>
+    <SettingsButton label="Ouvrir les paramètres pour déverrouiller la veille" />
+  </div>;
+  if (watch.problem) return <p role="alert">{watch.problem}</p>;
+  if (!watch.view) return <p role="status">Chargement de la veille…</p>;
+  if (watch.message) return <p role="status">{watch.message}</p>;
+  return null;
+}
+
+export function CareerWatchSearch({ watch, initialCriteria, showResults }: {
+  watch: Watch; initialCriteria: CareerCriteria; showResults: () => void;
+}) {
+  const { view, unlocked, busy, stopping, setView, setOffset, setMessage, mutate, searchNow, activate, deactivate } = watch;
+  const workspace = useWorkspace();
+  const [draft, setCriteria] = useState<CareerCriteria>();
+  const criteria = draft ?? view?.criteria ?? initialCriteria;
+  const [modeChoice, setMode] = useState<"criteria" | "profile">();
+  const mode = modeChoice ?? view?.mode ?? "criteria";
+  const [text, setText] = useState("");
+  const [includeProfile, setIncludeProfile] = useState(true);
+  const [cv, setCv] = useState("");
+  const [consent, setConsent] = useState(false);
+
+  const cvs = Object.values(workspace.documents).filter(({ kind }) => kind === "cv");
+  const evidence = summarize([
+    ...(includeProfile ? confirmedFacts(workspace.profile).map(({ text }) => text) : []),
+    ...(cv && workspace.documents[cv] ? workspace.documents[cv].draft.sections
+      .filter(({ title }) => title.trim() && !/contact|coordonn|identit/i.test(title)).map(({ title, body }) => title + "\n" + body) : []),
+  ].join("\n")).slice(0, 6500);
+
+  function start(next: CareerCriteria) {
+    showResults();
+    activate(next, mode);
+  }
+
+  if (!unlocked || !view) return <WatchStatus watch={watch} />;
+  return <div className={styles.stack}>
+      <WatchStatus watch={watch} />
       <label className={styles.check}><input type="checkbox" checked={view.active} disabled={stopping || (busy && !view.active)}
         onChange={(event) => {
-          if (event.target.checked) activate(criteria);
+          if (event.target.checked) start(criteria);
           else void deactivate();
         }} /> Activer la veille stages et emplois</label>
       <label>Fréquence de la veille<select value={view.frequency} disabled={busy || stopping} onChange={(event) => {
@@ -165,10 +186,10 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
       </select></label>
       <p>{view.active ? "Veille active" : "Veille en pause"} · Fréquence prévue {watchFrequencyLabel(view.frequency)}.</p>
       {view.active && view.configured && view.nextAt > 0 && <p>Prochaine recherche prévue le {dateLabel(view.nextAt)}.</p>}
-      {!view.configured && <p>Le déclencheur automatique reste à configurer. Tu peux déjà lancer une recherche manuelle dans cet onglet.</p>}
+      {!view.configured && <p>Le déclencheur automatique reste à configurer. Tu peux déjà utiliser « Chercher maintenant ».</p>}
       {view.configured && view.active && !view.runs.some((run) => run.mode === "scheduled") &&
         <p>En attente de la première recherche automatique confirmée.</p>}
-      {view.active && <button type="button" disabled={busy} onClick={() => void mutate(searchNow)}>Chercher maintenant</button>}
+      {view.active && <button type="button" disabled={busy} onClick={() => { showResults(); void mutate(searchNow); }}>Chercher maintenant</button>}
       <details open={!view.active}>
         <summary>Configurer ce que Cappy recherche</summary>
         <label>Comment veux-tu que je cherche ?
@@ -197,10 +218,20 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
             setCriteria(next.criteria);
             setMessage("Critères proposés. Relis-les avant d’activer la veille.");
           })}>Cappy, propose des critères</button>
-        <SearchFields criteria={criteria} set={setCriteria} search={activate} busy={busy}
+        <SearchFields criteria={criteria} set={setCriteria} search={start} busy={busy}
           submitLabel={view.active ? "Appliquer les critères à la veille" : "Enregistrer et activer la veille"} busyLabel="Mise à jour…" />
       </details>
-      {message && <p role="status">{message}</p>}
+  </div>;
+}
+
+export function CareerWatchResults({ watch, select, showStatus }: {
+  watch: Watch; select: (offer: Opportunity) => void; showStatus: boolean;
+}) {
+  const workspace = useWorkspace();
+  const { view, unlocked, busy, offset, setView, setOffset, mutate, seen } = watch;
+  if (!unlocked || !view) return showStatus ? <WatchStatus watch={watch} /> : null;
+  return <div className={styles.stack}>
+      {showStatus && <WatchStatus watch={watch} />}
       <h3>Offres trouvées par la veille</h3>
       {view.unread > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer les nouvelles offres comme vues</button>}
       {view.unread === 0 && view.unreadRuns > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer l’activité comme vue</button>}
@@ -226,6 +257,5 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
           {notice && <p>{notice}</p>}
         </li>)}</ul>
       </details>}
-    </>}
-  </section>;
+  </div>;
 }

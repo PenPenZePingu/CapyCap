@@ -17,14 +17,15 @@ import { CapyMascot } from "../capy-mascot";
 import { PaintedAvatar } from "../botanical-artwork";
 import { Applications, type ApplicationView } from "./applications";
 import { Documents } from "./documents";
-import { CareerWatch } from "./career-watch";
+import { CareerWatchResults, CareerWatchSearch, useCareerWatch } from "./career-watch";
+import { SearchModeSwitch, type SearchMode } from "../search-mode-switch";
 import { explanation, OpportunityCard } from "./opportunity-card";
 import { OpportunityMap } from "./opportunity-map";
 import { FilterFields, SearchFields } from "./search-fields";
 import styles from "./career.module.css";
 
 const tabs = { explorer: "Explorer les offres", dossiers: "Mes favoris et candidatures",
-  documents: "Mon profil et mes documents", veille: "Veille Cappy" } as const;
+  documents: "Mon profil et mes documents" } as const;
 type Tab = keyof typeof tabs;
 const sorts = { relevance: "Pertinence", date: "Publication", salary: "Rémunération", due: "Deadline la plus proche", duration: "Durée" };
 type Sort = keyof typeof sorts;
@@ -46,7 +47,15 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   const [tabChoice, setTabChoice] = useState<{ tab: Tab; location: string } | null>(null);
   const tab = tabChoice?.location === locationKey ? tabChoice.tab : null;
   const setTab = (tab: Tab) => setTabChoice({ tab, location: locationKey });
-  const active = tab ?? (requested === "documents" || requested === "veille" ? requested : linkedApp ? "dossiers" : initial);
+  const active = tab ?? (requested === "documents" ? "documents" : requested === "veille" ? "explorer" : linkedApp ? "dossiers" : initial);
+  const linkedMode = requested === "veille" ? "watch" : "manual";
+  const [searchChoice, setSearchChoice] = useState<{ mode: SearchMode; location: string }>();
+  const [resultChoice, setResultChoice] = useState<{ mode: SearchMode; location: string }>();
+  const searchMode = searchChoice?.location === locationKey ? searchChoice.mode : linkedMode;
+  const resultMode = resultChoice?.location === locationKey ? resultChoice.mode : linkedMode;
+  const setSearchMode = (mode: SearchMode) => setSearchChoice({ mode, location: locationKey });
+  const setResultMode = (mode: SearchMode) => setResultChoice({ mode, location: locationKey });
+  const watch = useCareerWatch(active === "explorer");
   const [appId, setAppId] = useState<string | null>(null);
   const [applicationView, setApplicationView] = useState<ApplicationView>("all");
   const selectedId = appId ?? linkedApp;
@@ -115,6 +124,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   async function search(next: CareerCriteria) {
     const validated = readCareerCriteria(next);
     if (!validated) throw new Error("Vérifie les critères saisis.");
+    setResultMode("manual");
     const data = await careerApi<CareerResults>({ action: "search", criteria: validated });
     if (result) setFilters({});
     setResult(data); setSearched(validated); setDeadlineOnly(false); setLimit(perPage); setTab("explorer");
@@ -131,6 +141,11 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
       const watchReply = await answerWatchChat(command, watchChat.current, { kind: "career", career: criteria });
       setAwaitingWatch(Boolean(watchChat.current.pending));
       if (watchReply) {
+        if (watchReply.startsWith("Veille stages et emplois activée")) {
+          setTab("explorer");
+          setSearchMode("watch");
+          setResultMode("watch");
+        }
         setQuestion("");
         setTurns((items) => [...items.slice(-7), { question: command, text: watchReply }]);
         return;
@@ -149,12 +164,13 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
         case "search": {
           const next = { ...current, ...intent.criteria };
           setCriteria(next);
+          setSearchMode("manual");
           await search(next);
           reply = "Les résultats de la recherche sont dans Explorer les offres.";
           break;
         }
         case "filter":
-          setFilters({ ...filters, ...intent.criteria }); setLimit(perPage); setTab("explorer");
+          setFilters({ ...filters, ...intent.criteria }); setLimit(perPage); setTab("explorer"); setResultMode("manual");
           reply = result ? "J’ai appliqué les filtres aux résultats chargés." : "Filtres préparés. Lance une recherche pour charger des offres.";
           break;
         case "explain":
@@ -257,10 +273,21 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
     {active === "explorer" && <div className={styles.stack}>
       <section className={styles.panel} aria-labelledby="career-search-title">
         <div className={styles.header}><Search size={25} aria-hidden="true" /><h2 id="career-search-title">Explorer les offres</h2></div>
-        <SearchFields criteria={criteria} set={setCriteria} search={(value) => void run(() => search(value))} busy={busy} />
+        <SearchModeSwitch label="Mode de recherche" value={searchMode} onChange={setSearchMode} />
+        <div hidden={searchMode !== "manual"}>
+          <SearchFields criteria={criteria} set={setCriteria} search={(value) => void run(() => search(value))} busy={busy} />
+        </div>
+        <div hidden={searchMode !== "watch"}>
+          <CareerWatchSearch watch={watch} initialCriteria={criteria} showResults={() => setResultMode("watch")} />
+        </div>
       </section>
-      {result && <section className={styles.panel} aria-labelledby="career-results-title" id="career-results">
-        <div className={styles.header}><h2 id="career-results-title">Offres vérifiées</h2><span className={styles.counter} role="status">{list.length} offre{list.length === 1 ? "" : "s"}</span></div>
+      <section className={styles.panel} aria-labelledby="career-results-title" id="career-watch">
+        <div className={styles.header} id="career-results">
+          <h2 id="career-results-title">Résultats</h2>
+          <SearchModeSwitch label="Source des résultats" value={resultMode} onChange={setResultMode} />
+        </div>
+        {resultMode === "watch" ? <CareerWatchResults watch={watch} select={setFocused} showStatus={searchMode !== "watch"} /> : result ? <>
+        <div className={styles.header}><h3>Offres vérifiées</h3><span className={styles.counter} role="status">{list.length} offre{list.length === 1 ? "" : "s"}</span></div>
         {result.notice && <p>{result.notice}</p>}
         <FilterFields criteria={filters} set={(next) => { setFilters(next); setLimit(perPage); }} deadline={deadlineOnly} setDeadline={setDeadlineOnly} />
         <div className={styles.row}><label>Trier par<select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
@@ -280,13 +307,13 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
         {result.leads.length > 0 && <section className={styles.leads}><h3>Pistes à consulter</h3><div className={styles.grid}>{result.leads.map((lead) =>
           <article className={styles.tile} key={lead.url}><span className={styles.tag}>{lead.source}</span><h4>{lead.title}</h4>
             <a href={lead.url} target="_blank" rel="noopener noreferrer" className={styles.action}>Explorer <ArrowUpRight size={16} /></a></article>)}</div></section>}
-      </section>}
+        </> : <p>Lance une recherche manuelle pour afficher ses résultats ici.</p>}
+      </section>
     </div>}
     {active === "dossiers" && <Applications selected={selected} select={(id) => { setAppId(id); setFocused(undefined); }} generate={prepare}
       openDocument={openDocs} view={applicationView} setView={setApplicationView} />}
     {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={editor}
       kind={kind} selectApplication={(id) => { setAppId(id); setDocId(""); }} open={openDocs} profileText={profileText} />}
-    {active === "veille" && <CareerWatch initialCriteria={criteria} select={setFocused} />}
     <section className={styles.chat} aria-labelledby="career-chat-title">
       <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="career-chat-title">Parle carrière avec Cappy</h2></div>
       {focused && <p>Offre sélectionnée · {focused.title}</p>}
