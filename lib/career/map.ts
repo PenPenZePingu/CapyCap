@@ -7,7 +7,9 @@ export type MapGroup = { key: string; city: string; x: number; y: number; offers
 
 const names = ["fr", "en"].map((locale) => new Intl.DisplayNames(locale, { type: "region" }));
 const cityKey = (name: string) => normalizeText(name).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const countryKey = (name: string) => cityKey(name).replace(/^royaume uni de .+$/, "royaume uni");
+const countryKey = (name: string) => cityKey(name)
+  .replace(/^(?:uk|royaume uni de .+)$/, "royaume uni")
+  .replace(/^(?:usa|etats unis d amerique)$/, "etats unis");
 
 export function mapGroups(offers: Opportunity[], records: readonly PlaceRow[]) {
   const cities = new Map<string, City[]>();
@@ -18,13 +20,20 @@ export function mapGroups(offers: Opportunity[], records: readonly PlaceRow[]) {
       cities.set(alias, list);
     }
   }
+  const countryCodes = new Map<string, string>();
+  for (const code of new Set(records.map(([country]) => country))) {
+    for (const label of [code, ...names.map((name) => name.of(code) ?? "")]) {
+      if (label) countryCodes.set(countryKey(label), code);
+    }
+  }
   const groups = new Map<string, MapGroup>();
   const unlocated: Opportunity[] = [];
   for (const offer of offers) {
-    const city = offer.city;
-    const country = offer.country;
-    const candidates = city ? (cities.get(cityKey(city)) ?? []).filter((place) => !country ||
-      [place.country, ...names.map((name) => name.of(place.country) ?? "")].some((label) => countryKey(label) === countryKey(country))) : [];
+    const [publishedCity, ...labels] = (offer.location ?? "").split(/[,;|()]|\s+[–—-]\s+/u).map((part) => part.trim()).filter(Boolean);
+    const city = offer.city || publishedCity;
+    const country = offer.country ? countryCodes.get(countryKey(offer.country)) :
+      labels.map((label) => countryCodes.get(countryKey(label))).find(Boolean);
+    const candidates = city ? (cities.get(cityKey(city)) ?? []).filter((place) => (country || offer.country) ? place.country === country : true) : [];
     const exact = candidates.length === 1 ? candidates[0] : undefined;
     const point = offer.coordinates;
     const location = point && Number.isFinite(point.lon) && Number.isFinite(point.lat) &&

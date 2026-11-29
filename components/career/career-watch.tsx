@@ -204,7 +204,7 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
       <h3>Offres trouvées par la veille</h3>
       {view.unread > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer les nouvelles offres comme vues</button>}
       {view.unread === 0 && view.unreadRuns > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer l’activité comme vue</button>}
-      <OpportunityMap offers={view.offers.map(({ offer }) => offer)} />
+      {(view.runs.length > 0 || view.offers.length > 0) && <OpportunityMap offers={view.offers.map(({ offer }) => offer)} />}
       {!view.offers.length ? <p>La veille n’a encore enregistré aucune offre vérifiée.</p> : <div className={styles.gallery}>
         {view.offers.map(({ offer, criteria: matched }, index) => {
           const favorite = Object.hasOwn(workspace.favorites, favoriteKey("career", offer.id));

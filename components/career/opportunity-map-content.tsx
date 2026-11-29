@@ -42,10 +42,10 @@ export default function OpportunityMapContent({ offers }: { offers: Opportunity[
     }
   }
 
-  if (!groups.length) return <p>Aucune ville publiée n’a pu être localisée pour ces offres. Tu peux toujours les ouvrir dans la liste.</p>;
   return <div className={styles.mapPanel}>
     <h3 id={label}>Carte des offres</h3>
-    <p>Les repères indiquent le centre des villes. Sélectionne un repère pour afficher les offres.</p>
+    <p>{groups.length ? "Les repères indiquent le centre des villes. Sélectionne un repère pour afficher les offres." :
+      "Les repères apparaissent lorsqu’une offre vérifiée indique une ville identifiable."}</p>
     <div className={styles.row}>
       <button type="button" onClick={() => zoom(.65)} aria-label="Agrandir la carte" disabled={viewport.w <= 1}><Plus size={18} aria-hidden="true" /></button>
       <button type="button" onClick={() => zoom(1.55)} aria-label="Réduire la carte" disabled={viewport.w >= 360}><Minus size={18} aria-hidden="true" /></button>
@@ -89,15 +89,15 @@ export default function OpportunityMapContent({ offers }: { offers: Opportunity[
       })}
     </div>
     <small>Fond et villes · Natural Earth. Les centres des communes françaises peuvent provenir de l’API Géo.</small>
-    <label>Ville affichée<select value={selected?.key} onChange={(event) => {
+    {selected && <><label>Ville affichée<select value={selected.key} onChange={(event) => {
       const next = groups.find(({ key }) => key === event.target.value);
       if (next) choose(next);
     }}>{groups.map(({ key, city, offers }) => <option value={key} key={key}>{city} ({offers.length})</option>)}</select></label>
     <ul id={list} aria-live="polite" className={styles.stack}>
-      {selected?.offers.map((offer) => <li key={offer.id}>
+      {selected.offers.map((offer) => <li key={offer.id}>
         <a href={offer.url} target="_blank" rel="noopener noreferrer">{offer.title} · {offer.employer} <ArrowUpRight size={15} aria-hidden="true" /></a>
       </li>)}
-    </ul>
+    </ul></>}
     {unlocated.length > 0 && <p>{unlocated.length} offre{unlocated.length > 1 ? "s" : ""} sans ville localisable à retrouver dans la liste.</p>}
   </div>;
 }
