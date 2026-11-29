@@ -9,6 +9,7 @@ import { HousingField } from "./housing-fields";
 import { HousingLeads } from "./housing-leads";
 import { ListingCard } from "./listing-card";
 import styles from "./housing.module.css";
+import cards from "../career/career.module.css";
 
 type View = WatchView<Criteria, HousingWatchResult>;
 const primary: Field[] = ["country", "city", "area", "district", "neighborhood", "budget", "type", "furnished", "surface", "moveIn"];
@@ -115,7 +116,7 @@ export function HousingWatch({ initial, favorite, compared, toggleFavorite, togg
         Marquer l’activité comme vue
       </button>}
       {!view.offers.length && <p>La veille n’a encore enregistré aucun résultat.</p>}
-      {listings.length > 0 && <><h3>Annonces vérifiées</h3><div className={styles.gallery}>
+      {listings.length > 0 && <><h3>Annonces vérifiées</h3><div className={cards.gallery}>
         {listings.map(({ offer, criteria }, index) => {
           const match = matchListing(offer, criteria);
           return <ListingCard key={offer.id ?? offer.url} listing={offer} position={index + 1} favorite={favorite(offer)} compared={compared(offer)}
@@ -124,7 +125,7 @@ export function HousingWatch({ initial, favorite, compared, toggleFavorite, togg
             onFavorite={() => toggleFavorite(offer)} onCompare={() => toggleCompare(offer)} />;
         })}
       </div></>}
-      <HousingLeads leads={leads} headingId="housing-watch-leads-title" />
+      <HousingLeads leads={leads} headingId="housing-watch-leads-title" favorite={favorite} toggleFavorite={toggleFavorite} />
       {offset < view.offerCount && view.offers.length > 0 && <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try {

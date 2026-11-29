@@ -18,6 +18,7 @@ import { HousingLeads } from "./housing-leads";
 import { ListingCard, listingFacts } from "./listing-card";
 import { HousingWatch } from "./housing-watch";
 import styles from "./housing.module.css";
+import cards from "../career/career.module.css";
 
 const storageKey = housingKey;
 const changeEvent = "capycap:housing-change";
@@ -125,6 +126,19 @@ function ListingMap({ listings }: { listings: Listing[] }) {
 
 export function HousingSearch() {
   const stored = useSyncExternalStore(subscribe, getStored, () => empty);
+  const hasFavorites = stored.favorites.length > 0;
+  useEffect(() => {
+    if (!hasFavorites) return;
+    const focusFavorite = () => {
+      try {
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        if (id.startsWith("logement-")) document.getElementById(id)?.scrollIntoView({ block: "center" });
+      } catch { /* Ignore malformed links. */ }
+    };
+    focusFavorite();
+    window.addEventListener("hashchange", focusFavorite);
+    return () => window.removeEventListener("hashchange", focusFavorite);
+  }, [hasFavorites]);
   const [draft, setDraft] = useState<Criteria | null>(null);
   const criteria = draft ?? stored.criteria;
   const [searched, setSearched] = useState<Criteria | null>(null);
@@ -228,6 +242,13 @@ export function HousingSearch() {
       writeStored({ ...current, favorites: current.favorites.flatMap((item) =>
         item.listing.url !== url ? [item] : patch ? [{ ...item, ...patch }] : []) });
     } catch { setError("Le navigateur n’a pas pu mettre à jour les favoris."); }
+  }
+
+  const isFavorite = (item: Listing) => stored.favorites.some(({ listing }) => sameListing(listing, item));
+  function toggleFavorite(item: Listing) {
+    const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
+    if (favorite) changeFavorite(favorite.listing.url, null);
+    else save([item]);
   }
 
   async function search(input: Criteria) {
@@ -493,13 +514,8 @@ export function HousingSearch() {
       </section>
     </div>
     <HousingWatch initial={criteria.anchor === choices.anchor[0] ? {} : criteria}
-      favorite={(item) => stored.favorites.some(({ listing }) => sameListing(listing, item))}
-      compared={(item) => compare.some((listing) => sameListing(listing, item))}
-      toggleFavorite={(item) => {
-        const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
-        if (favorite) changeFavorite(favorite.listing.url, null);
-        else save([item]);
-      }} toggleCompare={toggleComparison} />
+      favorite={isFavorite} compared={(item) => compare.some((listing) => sameListing(listing, item))}
+      toggleFavorite={toggleFavorite} toggleCompare={toggleComparison} />
     {searched && <section className={styles.resultsPanel} aria-labelledby="housing-results-title" aria-busy={searching}>
       <div className={styles.resultsHeader}>
         <h2 id="housing-results-title">Résultats · {searched.city || searched.area}</h2>
@@ -534,7 +550,7 @@ export function HousingSearch() {
           <p>{hasFilters ? "Essaie d’élargir un filtre ou de lancer une nouvelle recherche Web." : "Essaie un autre quartier ou élargis tes critères."}</p></div>
       </div> : <div className={styles.stack}>
         <details><summary>Comment les annonces sont classées</summary><p>Le tri privilégie les critères impératifs confirmés, puis les préférences flexibles. Les filtres locaux gardent uniquement les annonces dont les critères filtrés sont confirmés.</p></details>
-        <div className={styles.gallery} aria-label="Galerie des annonces">{visible.map(({ item, match }, index) => {
+        <div className={cards.gallery} aria-label="Galerie des annonces">{visible.map(({ item, match }, index) => {
           const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
           const compared = compare.some((listing) => sameListing(listing, item));
           const quality = match.unknown ? "Informations à vérifier" : match.checks.every(({ result }) => result === "yes") ?
@@ -547,7 +563,7 @@ export function HousingSearch() {
         {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>Voir plus</button>}
         <ListingMap listings={visible.map(({ item }) => item)} />
       </div>}
-      <HousingLeads leads={results.leads} headingId="housing-leads-title" />
+      <HousingLeads leads={results.leads} headingId="housing-leads-title" favorite={isFavorite} toggleFavorite={toggleFavorite} />
     </section>}
     {compare.length > 0 && <section className="module-card" aria-labelledby="housing-compare-title">
       <h2 id="housing-compare-title">Comparer les logements ({compare.length}/3)</h2>
@@ -581,7 +597,7 @@ export function HousingSearch() {
       <div className={styles.cards}>{stored.favorites.map(({ listing, status, rating }) =>
         <article id={homeAnchor(listing)} className={styles.note + " " + styles.stack} key={listing.url}>
           <h3>{listing.title}</h3>
-          <a href={listing.url} target="_blank" rel="noopener noreferrer">Voir l’annonce · {listing.source}</a>
+          <a href={listing.url} target="_blank" rel="noopener noreferrer">{listing.leadKind ? "Ouvrir la piste" : "Voir l’annonce"} · {listing.source}</a>
           <Choices label="Suivi" value={status} noClear options={statuses.map((value) => ({ label: value, value }))}
             onChange={(value) => changeFavorite(listing.url, { status: value as Favorite["status"] })} />
           <Choices label="Note" value={String(rating)} noClear

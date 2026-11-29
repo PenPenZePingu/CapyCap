@@ -171,16 +171,15 @@ export function CanvaResume({ source, profile, application }: { source: string; 
 
   async function attach(file: Ready) {
     const { applicationId, copy, pages, language } = file.draft;
-    if (!applicationId) return;
-    await archiveCanvaCv(applicationId, file.blob, file.filename, {
+    await archiveCanvaCv(applicationId ?? "", file.blob, file.filename, {
       title: copy.title === "CV" ? "CV Canva" : "CV Canva · " + copy.title,
       language, template: pages === 1 ? "compact" : "classic", tone: "formal", motivation: "",
       sections: copy.sections.map(({ title, entries }) => ({
         title, body: entries.map(({ heading, detail, lines }) => [heading, detail, ...lines].filter(Boolean).join("\n")).join("\n\n"),
       })),
-    });
+    }, file.editUrl);
     setReady({ ...file, linked: true });
-    setStage("PDF Canva ajouté au dossier de candidature.");
+    setStage(applicationId ? "PDF Canva ajouté au dossier de candidature." : "PDF Canva enregistré dans Mes documents.");
   }
 
   async function finish(item: Prepared, url: string | undefined, signal: AbortSignal) {
@@ -311,9 +310,9 @@ export function CanvaResume({ source, profile, application }: { source: string; 
       {ready && <div className={styles.stack}>
         <iframe className={styles.resumePreview} title="Prévisualisation du CV exporté par Canva" src={ready.url} />
         <button className={styles.primary} type="button" onClick={() => downloadBlob(ready.blob, ready.filename)}><Download size={16} /> Télécharger mon CV</button>
-        {ready.draft.applicationId && (ready.linked ?
+        {ready.linked ? ready.draft.applicationId &&
           <a className={styles.action} href={dossierHref(ready.draft.applicationId, "#dossier")}>Retrouver ce CV dans le dossier</a> :
-          <button type="button" disabled={busy} onClick={() => void run(() => attach(ready))}>Réessayer de joindre le CV au dossier</button>)}
+          <button type="button" disabled={busy} onClick={() => void run(() => attach(ready))}>Réessayer d’enregistrer le CV</button>}
       </div>}
       {(editUrl ?? ready?.editUrl) && <a className={styles.action} href={editUrl ?? ready?.editUrl} target="_blank" rel="noreferrer">
         <ExternalLink size={16} /> Modifier dans Canva</a>}

@@ -2,7 +2,7 @@ import { isRecord } from "../cappy-chat/contract";
 import { careerStatuses, httpsUrl, profileFields } from "../career/contract";
 import { isoDate } from "../career/dates";
 import { deletePdf, downloadBlob, loadPdf, putPdf } from "./pdf";
-import { getWorkspace, housingStatuses, updateWorkspace, type Workspace } from "./workspace";
+import { canvaDocumentUrl, getWorkspace, housingStatuses, updateWorkspace, type Workspace } from "./workspace";
 
 function strings(input: unknown, max = 80) {
   return Array.isArray(input) && input.length <= max && input.every((item) => typeof item === "string");
@@ -57,11 +57,13 @@ function validBackup(input: unknown): input is { format: string; workspace: Work
   }
   if (!Object.entries(profile).every(([field, value]) => Object.hasOwn(profileFields, field) && typeof value === "string")) return false;
   for (const [id, doc] of Object.entries(documents)) {
-    if (!isRecord(doc) || doc.id !== id || (typeof doc.applicationId !== "string" || !Object.hasOwn(applications, doc.applicationId)) ||
+    if (!isRecord(doc) || doc.id !== id || typeof doc.applicationId !== "string" ||
+        !(Object.hasOwn(applications, doc.applicationId) || (doc.applicationId === "" && doc.source === "canva" && doc.kind === "cv")) ||
         !["cv", "letter"].includes(String(doc.kind)) || !draft(doc.draft) || !strings([doc.created, doc.updated]) ||
         !Array.isArray(doc.versions) || !doc.versions.every((item: unknown) =>
           isRecord(item) && typeof item.id === "string" && /^pdf:[\da-f-]{36}$/i.test(item.id) &&
-          typeof item.filename === "string" && item.filename.endsWith(".pdf") && typeof item.created === "string" && draft(item.draft))) return false;
+          typeof item.filename === "string" && item.filename.endsWith(".pdf") && typeof item.created === "string" && draft(item.draft) &&
+          (item.canvaUrl === undefined || !!canvaDocumentUrl(item.canvaUrl)))) return false;
   }
   return Object.entries(input.pdfs).every(([id, data]) => /^pdf:[\da-f-]{36}$/i.test(id) &&
     typeof data === "string" && /^JVBERi0[A-Za-z0-9+/=]*$/.test(data));

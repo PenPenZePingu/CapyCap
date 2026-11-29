@@ -89,9 +89,9 @@
 .offerArt { position: relative; display: grid; place-items: center; border-bottom: var(--capy-outline); border-radius: .88rem .88rem 0 0;
   background: radial-gradient(ellipse at 43% 27%,#ffffffa3 0,transparent 64%), linear-gradient(145deg,var(--capy-orange),var(--capy-lavender)); }
 .offerArt > svg { color: var(--plum-dark); filter: drop-shadow(1px 3px 2px #50327938); rotate: -7deg; }
-.root .heart { position: absolute; top: .4rem; right: .4rem; width: 2.75rem; border-radius: 50%; padding: 0; box-shadow: var(--capy-shadow); }
+.offer .heart { position: absolute; top: .4rem; right: .4rem; width: 2.75rem; height: 2.75rem; border-radius: 50%; padding: 0; background: var(--capy-cream); box-shadow: var(--capy-shadow); }
 .offerCopy { display: grid; gap: .34rem; padding: .6rem .49rem; }
-.offerCopy h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.offerCopy h3 { font: 760 clamp(1.05rem, 2vw, 1.4rem)/1.14 var(--display); letter-spacing: -.027em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .offerCopy :is(p,.pills) { font-size: .79rem; }
 .employer { font-weight: 850; }
 .place { display: flex; gap: .22rem; align-items: center; }
@@ -145,3 +145,16 @@
 
 .resumeColor { width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid currentColor; flex: none; }
 .resumePreview { width: 100%; height: clamp(22rem, 72vh, 55rem); border: var(--capy-outline); border-radius: 1rem; background: var(--paper); }
+.offerCopy .cardLink { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; width: fit-content; max-width: 100%; padding: .45rem .65rem; min-height: 2.75rem; border: var(--capy-outline); border-radius: .8rem; color: inherit; background: var(--capy-cream); font-weight: 800; text-decoration: none; }
+.offerCopy .cardLink:hover { background: var(--capy-lavender); }
+.mapPanel { display: grid; gap: .65rem; padding: clamp(.65rem,2vw,1.25rem); border: var(--capy-outline); border-radius: 1.2rem; background: var(--capy-cream); }
+.mapFrame { position: relative; isolation: isolate; aspect-ratio: 2; overflow: hidden; touch-action: none; cursor: grab; border: var(--capy-outline); border-radius: .8rem; background: #ded5f0; }
+.mapFrame:active { cursor: grabbing; }
+.mapGeography { display: block; width: 100%; height: 100%; fill: #f0ddb2; stroke: #977c85; stroke-width: 1; pointer-events: none; }
+.mapGeography path:nth-child(3n) { fill: #f5e5c4; }
+.mapGeography path:nth-child(3n + 1) { fill: #eed1b1; }
+.root .mapMarker { position: absolute; z-index: 1; translate: -50% -50%; min-width: 2.75rem; border-radius: 50%; padding: 0; background: #713e6b; color: #fff9ed; border: 2px solid #fff9ed; box-shadow: 0 2px 7px #50327983; }
+.root .mapMarker[aria-pressed="true"], .root .mapMarker:not(:disabled):hover { z-index: 2; color: #402545; background: #ffcf8c; }
+.mapCity { position: absolute; inset: calc(100% + .15rem) auto auto 50%; translate: -50% 0; width: max-content; max-width: 9rem; padding: .1rem .3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: .3rem; color: #402545; background: #fff9ed; font-size: .72rem; }
+.mapMarker:not([aria-pressed="true"]):not(:hover):not(:focus-visible) .mapCity { opacity: 0; }
+.mapPanel li svg { display: inline; vertical-align: middle; }

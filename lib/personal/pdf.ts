@@ -1,4 +1,4 @@
-import { linkCanvaCv, type CareerDocument, type Draft, type Version } from "./workspace";
+import { canvaDocumentUrl, linkCanvaCv, type CareerDocument, type Draft, type Version } from "./workspace";
 import { normalizeText } from "../career/dates";
 
 export async function readCvPdf(file: File) {
@@ -55,12 +55,12 @@ export const putPdf = (id: string, pdf: Blob) => withPdf("readwrite", (store) =>
 export const loadPdf = (id: string) => withPdf<Blob | undefined>("readonly", (store) => store.get(id));
 export const deletePdf = (id: string) => withPdf("readwrite", (store) => store.delete(id));
 
-export async function archiveCanvaCv(applicationId: string, pdf: Blob, filename: string, draft: Draft) {
-  const version: Version = { id: "pdf:" + crypto.randomUUID(), created: new Date().toISOString(), draft, filename };
+export async function archiveCanvaCv(applicationId: string, pdf: Blob, filename: string, draft: Draft, editUrl?: string) {
+  const version: Version = { id: "pdf:" + crypto.randomUUID(), created: new Date().toISOString(), draft, filename, canvaUrl: canvaDocumentUrl(editUrl) };
   await putPdf(version.id, pdf);
   if (linkCanvaCv(applicationId, version)) return;
   await deletePdf(version.id).catch(() => undefined);
-  throw new Error("Le PDF est prêt, mais son dossier n’a pas pu être mis à jour.");
+  throw new Error("Le PDF est prêt, mais il n’a pas pu être enregistré dans tes documents.");
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

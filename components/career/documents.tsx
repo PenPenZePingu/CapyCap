@@ -245,9 +245,9 @@ export function Documents({ selected, editor, kind, open, selectApplication, pro
             })}>Supprimer</button>
           </div>
         </article>)}</div>}
-      {editor?.source === "canva" && <section aria-label="CV Canva du dossier" className={styles.editor}>
+      {editor?.source === "canva" && <section id="career-document-editor" aria-label="CV Canva" className={styles.editor}>
         <h3>{editor.draft.title}</h3>
-        <a className={styles.action} href={dossierHref(editor.applicationId, "#dossier")}>Ouvrir la fiche du poste</a>
+        {editor.applicationId && <a className={styles.action} href={dossierHref(editor.applicationId, "#dossier")}>Ouvrir la fiche du poste</a>}
         {editor.versions.map((version) => <div key={version.id} className={styles.row}>
           <span>{new Date(version.created).toLocaleString("fr-FR")}</span>
           <button type="button" disabled={busy} onClick={() => void run(() => downloadVersion(version))}>
@@ -255,7 +255,7 @@ export function Documents({ selected, editor, kind, open, selectApplication, pro
           </button>
         </div>)}
       </section>}
-      {editor && editor.source !== "canva" && <section aria-label="Éditeur de document" className={styles.editor}>
+      {editor && editor.source !== "canva" && <section id="career-document-editor" aria-label="Éditeur de document" className={styles.editor}>
         <label>Titre du document<input value={editor.draft.title} maxLength={180}
           onChange={(event) => saveDraft({ ...editor.draft, title: event.target.value })} /></label>
         <div className={styles.documentPreview} data-template={editor.draft.template}>

@@ -19,6 +19,7 @@ import { Applications, type ApplicationView } from "./applications";
 import { Documents } from "./documents";
 import { CareerWatch } from "./career-watch";
 import { explanation, OpportunityCard } from "./opportunity-card";
+import { OpportunityMap } from "./opportunity-map";
 import { FilterFields, SearchFields } from "./search-fields";
 import styles from "./career.module.css";
 
@@ -51,7 +52,9 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   const selectedId = appId ?? linkedApp;
   const selected = Object.hasOwn(workspace.applications, selectedId) ? workspace.applications[selectedId] : undefined;
   const [kind, setKind] = useState<DocumentKind>("cv");
-  const [docId, setDocId] = useState("");
+  const [docChoice, setDocId] = useState<string>();
+  const docId = docChoice ?? params.get("document") ?? "";
+  const editor = Object.hasOwn(workspace.documents, docId) ? workspace.documents[docId] : undefined;
   const [profileText, setProfileText] = useState<string>();
   const watchChat = useRef<WatchChatState>({});
   const [awaitingWatch, setAwaitingWatch] = useState(false);
@@ -77,15 +80,16 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
     window.addEventListener(workspaceErrorEvent, listener);
     return () => window.removeEventListener(workspaceErrorEvent, listener);
   }, []);
+  const linkedEditorId = editor?.id;
   useEffect(() => {
-    if (linkedApp && selected && !tab && window.location.hash) {
+    if (((linkedApp && selected) || (requested === "documents" && linkedEditorId)) && !tab && window.location.hash) {
       const hash = window.location.hash.slice(1);
       try {
         const target = decodeURIComponent(hash);
         requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: "start" }));
       } catch { /* Leave malformed external anchors inactive. */ }
     }
-  }, [linkedApp, selected, tab]);
+  }, [linkedApp, selected, linkedEditorId, requested, tab]);
 
   const list = (result?.offers ?? []).flatMap((offer) => {
     if (deadlineOnly && !offer.deadline?.date) return [];
@@ -263,6 +267,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
           {Object.entries(sorts).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
           <button type="button" onClick={() => { setFilters({}); setDeadlineOnly(false); setLimit(perPage); }}>Effacer les filtres</button>
           <button type="button" disabled={busy} onClick={() => void run(() => search(criteria))}>Relancer la recherche Web</button></div>
+        <OpportunityMap offers={list.map(({ offer }) => offer)} />
         {visible.length ? <div className={styles.gallery} aria-label="Galerie des offres">{visible.map(({ offer, match }, index) =>
           <OpportunityCard key={offer.id} offer={offer} match={match} index={index + 1} select={() => setFocused(offer)}
             favorite={!!workspace.favorites[favoriteKey("career", offer.id)]} toggle={() => {
@@ -279,7 +284,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
     </div>}
     {active === "dossiers" && <Applications selected={selected} select={(id) => { setAppId(id); setFocused(undefined); }} generate={prepare}
       openDocument={openDocs} view={applicationView} setView={setApplicationView} />}
-    {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={workspace.documents[docId]}
+    {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={editor}
       kind={kind} selectApplication={(id) => { setAppId(id); setDocId(""); }} open={openDocs} profileText={profileText} />}
     {active === "veille" && <CareerWatch initialCriteria={criteria} select={setFocused} />}
     <section className={styles.chat} aria-labelledby="career-chat-title">

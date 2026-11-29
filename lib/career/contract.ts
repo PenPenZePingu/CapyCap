@@ -32,6 +32,7 @@ export type Opportunity = {
   description: string; missions: string[]; skills: string[]; requirements: { title: string; evidence: string }[];
   location?: string; city?: string; country?: string; region?: string; distanceKm?: number; type?: string; mode?: string;
   salary?: { min: number; max?: number; currency: string; period: "month" | "year" | "hour" };
+  coordinates?: { lat: number; lon: number };
   duration?: number; start?: string; published?: string; deadline?: Deadline;
   sector?: string; education?: string; experience?: string; languages?: string[]; workTime?: string; hours?: number;
   instructions?: string;

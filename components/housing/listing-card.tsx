@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowUpRight, Heart, House, MapPin, Ruler, X } from "lucide-react";
+import { ArrowUpRight, Heart, House, MapPin, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import Image from "next/image";
 import type { Listing, ListingPhoto } from "../../lib/housing/contract";
 import styles from "./housing.module.css";
+import cards from "../career/career.module.css";
 
 const unknown = "Non renseigné";
 
@@ -60,36 +61,32 @@ export function ListingCard({ listing, position, favorite, compared, quality, ex
   const id = useId();
   const details = useRef<HTMLDialogElement>(null);
   const showDetails = () => details.current?.showModal();
-  return <article className={styles.listing} aria-labelledby={id + "-title"}>
-    <div className={styles.deck}>
-      <div className={styles.back} data-layer="info">
-        <div className={styles.backStrip}>
-          <span className={styles.sourceSticker}>{listing.source}</span>
-          <span>{listing.rooms === undefined ? "Pièces non renseignées" : listing.rooms + (listing.rooms === 1 ? " pièce" : " pièces")}</span>
-          <span>{listing.furnished ?? "Mobilier non renseigné"}</span>
-          <button type="button" aria-haspopup="dialog" onClick={showDetails}>Détails</button>
-          <OriginalLink listing={listing} />
-        </div>
-      </div>
-      <div className={styles.front} data-layer="photo">
-        <div className={styles.photoFrame}>
-          <Photo key={listing.photo?.url} photo={listing.photo} alt={listing.photo ? "Photo du logement" : ""} />
-          <span className={styles.price}>{listing.price === undefined ? "Prix non renseigné" :
-            <>{listing.price.toLocaleString("fr-FR")} €<small>/ mois</small></>}</span>
-          <button type="button" className={styles.heart} aria-pressed={favorite}
+  return <article className={cards.offer} aria-labelledby={id + "-title"}>
+    <div className={cards.deck}>
+      <div className={cards.back}><div className={cards.strip}>
+        <span>{listing.rooms === undefined ? "Pièces non renseignées" : listing.rooms + (listing.rooms === 1 ? " pièce" : " pièces")}</span>
+        <span>{listing.furnished ?? "Mobilier non renseigné"}</span>
+        <OriginalLink listing={listing} />
+        <button type="button" onClick={showDetails}>Pourquoi cette offre ?</button>
+      </div></div>
+      <div className={cards.front}>
+        <div className={cards.offerArt}>
+          {listing.photo ? <Photo key={listing.photo.url} photo={listing.photo} alt="Photo du logement" /> :
+            <House size={55} strokeWidth={1.7} aria-hidden="true" />}
+          <button type="button" className={cards.heart} aria-pressed={favorite}
             aria-label={favorite ? "Retirer des favoris" : "Ajouter aux favoris"} onClick={onFavorite}>
-            <Heart size={21} fill={favorite ? "currentColor" : "none"} aria-hidden="true" />
+            <Heart size={20} fill={favorite ? "currentColor" : "none"} aria-hidden="true" />
           </button>
         </div>
-        <div className={styles.frontCopy}>
+        <div className={cards.offerCopy}>
+          <p className={cards.employer}>{listing.source}</p>
           <h3 id={id + "-title"} title={listing.title}>{position}. {listing.title}</h3>
-          <div className={styles.metadata}>
-            <span><MapPin size={14} aria-hidden="true" />{listing.city && (listing.neighborhood || listing.district)
-              ? [listing.city, listing.neighborhood ?? listing.district].join(" · ") : listing.location}</span>
-            <span><Ruler size={14} aria-hidden="true" />{listing.surface === undefined ? "Surface non renseignée" : listing.surface + " m²"}</span>
-            {listing.type && <span>{listing.type}</span>}
-          </div>
-          <button type="button" className={styles.detailsButton} aria-haspopup="dialog" onClick={showDetails}>Voir les détails</button>
+          <p className={cards.place}><MapPin size={15} aria-hidden="true" />{listing.location}</p>
+          <div className={cards.pills}><span>{listing.type ?? "Type à vérifier"}</span>
+            {listing.surface !== undefined && <span>{listing.surface} m²</span>}</div>
+          <p>{listing.price === undefined ? "Loyer non renseigné" : listing.price.toLocaleString("fr-FR") + " € / mois"}</p>
+          <p className={cards.muted}>{quality}</p>
+          <button type="button" aria-haspopup="dialog" onClick={showDetails}>Voir les détails</button>
         </div>
       </div>
     </div>
