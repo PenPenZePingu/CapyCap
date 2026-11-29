@@ -1,5 +1,5 @@
 import { isRecord } from "../cappy-chat/contract";
-import { placeKey, type Criteria, type Lead } from "./contract";
+import { placeKey, type Criteria, type Lead, type Listing } from "./contract";
 
 export const sources = {
   "immojeune.com": "Immojeune", "pap.fr": "PAP", "studapart.com": "Studapart",
@@ -48,6 +48,13 @@ function cityFromSlug(slug: string, country?: string) {
 export function immojeuneReference(url: URL) {
   if (!["immojeune.com", "www.immojeune.com"].includes(url.hostname)) return;
   return /^\/(?:location-etudiant|location|location-studio|appartement-etudiant|colocation)\/[a-z0-9-]+\/[a-z0-9-]+_(\d+)\.html$/i.exec(url.pathname)?.[1];
+}
+
+export function listingForLead(lead: Lead): Listing {
+  const url = safeWebUrl(lead.url);
+  const reference = url && immojeuneReference(url);
+  return { url: lead.url, title: lead.title, source: lead.source, id: reference ? "immojeune:" + reference : undefined, retrieved: new Date().toISOString(),
+    location: lead.location ?? "Localisation non confirmée", leadKind: lead.kind };
 }
 
 function urlPlace(domain: Domain, url: URL) {

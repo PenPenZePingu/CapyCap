@@ -176,9 +176,11 @@ async function boardCandidates(criteria: CareerCriteria, signal: AbortSignal) {
   return results.flat().sort((a, b) => b.score - a.score).slice(0, 7).map(({ url }) => url);
 }
 
-async function resolveDistances(offers: Opportunity[], criteria: CareerCriteria, signal: AbortSignal) {
-  if (!criteria.radius || !criteria.city || (criteria.country && words(criteria.country) !== words("France"))) return;
-  const cities = [...new Set([criteria.city, ...offers.filter(({ country }) => !country || country === "France").map(({ city }) => city).filter(Boolean)])].slice(0, 8);
+async function resolveLocations(offers: Opportunity[], criteria: CareerCriteria, signal: AbortSignal) {
+  const inFrance = !criteria.country || words(criteria.country) === words("France");
+  const center = criteria.radius && inFrance ? criteria.city : undefined;
+  const cities = [...new Set([center, ...offers.filter(({ country }) =>
+    country === "France" || (center && !country)).map(({ city }) => city).filter(Boolean)])].slice(0, 12);
   const points = new Map<string, [number, number]>();
   await Promise.all(cities.map(async (city) => {
     if (!city) return;
@@ -190,13 +192,14 @@ async function resolveDistances(offers: Opportunity[], criteria: CareerCriteria,
       if (Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) points.set(words(city), [point[0], point[1]]);
     } catch { /* A distance without two confirmed municipalities stays unknown. */ }
   }));
-  const start = points.get(words(criteria.city));
-  if (!start) return;
+  const start = center && points.get(words(center));
   const rad = Math.PI / 180;
   for (const offer of offers) {
     if (offer.country && offer.country !== "France") continue;
     const end = offer.city && points.get(words(offer.city));
     if (!end) continue;
+    if (offer.country === "France") offer.coordinates = { lon: end[0], lat: end[1] };
+    if (!start) continue;
     const a = Math.sin((end[1] - start[1]) * rad / 2) ** 2 + Math.cos(start[1] * rad) *
       Math.cos(end[1] * rad) * Math.sin((end[0] - start[0]) * rad / 2) ** 2;
     offer.distanceKm = 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, a)));
@@ -231,7 +234,7 @@ async function search(criteria: CareerCriteria): Promise<CareerResults> {
     for (const offer of await Promise.all(direct.map((url) => verify(url, signal)))) validated.push(offer);
   }
   const offers = [...new Map(validated.filter((offer): offer is Opportunity => !!offer).map((offer) => [offer.id, offer])).values()];
-  await resolveDistances(offers, criteria, signal);
+  await resolveLocations(offers, criteria, signal);
   const ranked = offers.map((offer) => ({ offer, match: matchOpportunity(offer, criteria) }))
     .filter(({ match }) => !match.excluded).sort((a, b) => b.match.score - a.match.score).map(({ offer }) => offer);
   const foundIds = new Set(offers.map(({ id }) => id));

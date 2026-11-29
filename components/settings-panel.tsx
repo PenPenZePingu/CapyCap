@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, ChevronRight, HardDrive, Mail, Palette, Settings, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, ChevronRight, FileText, HardDrive, Heart, Mail, Palette, Settings, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useDecorativeMotion, usePreference, writePreference, type Preference } from "../lib/preferences";
 
 import { CanvaSettings } from "./canva-settings";
+import { SettingsDocuments, SettingsFavorites } from "./settings-library";
 
 const services = {
   gmail: {
@@ -56,7 +57,8 @@ const services = {
 } as const;
 
 type Service = keyof typeof services;
-type Page = "general" | "applications" | Service;
+const settingsPages = { general: "Préférences générales", applications: "Applications connectées", favorites: "Mes favoris", documents: "Mes documents" } as const;
+type Page = keyof typeof settingsPages | Service;
 type OpenSettings = (trigger: HTMLButtonElement) => void;
 const SettingsContext = createContext<OpenSettings | null>(null);
 
@@ -99,9 +101,9 @@ function SettingsDialog({ close, canvaOutcome }: { close: () => void; canvaOutco
     heading.current?.focus({ preventScroll: true });
   }, [page]);
 
-  const service = page === "general" || page === "applications" ? null : services[page];
-  const title = service?.name ?? (page === "general" ? "Préférences générales" : "Applications connectées");
-  const Icon = service?.icon;
+  const service = Object.hasOwn(services, page) ? services[page as Service] : undefined;
+  const title = service?.name ?? settingsPages[page as keyof typeof settingsPages];
+  const Icon = service?.icon ?? (page === "documents" ? FileText : page === "favorites" ? Heart : undefined);
 
   return <motion.dialog id="cappy-settings" ref={dialog} className="settings-dialog" aria-labelledby="settings-title"
     initial={animated ? { x: "-100%" } : false} animate={{ x: 0 }} exit={animated ? { x: "-100%" } : undefined}
@@ -117,8 +119,14 @@ function SettingsDialog({ close, canvaOutcome }: { close: () => void; canvaOutco
         <button type="button" aria-current={page === "general" ? "page" : undefined} onClick={() => setPage("general")}>
           <SlidersHorizontal size={19} aria-hidden="true" /> Préférences
         </button>
-        <button type="button" aria-current={page !== "general" ? "page" : undefined} onClick={() => setPage("applications")}>
+        <button type="button" aria-current={page === "applications" || service ? "page" : undefined} onClick={() => setPage("applications")}>
           <HardDrive size={19} aria-hidden="true" /> Applications connectées
+        </button>
+        <button type="button" aria-current={page === "favorites" ? "page" : undefined} onClick={() => setPage("favorites")}>
+          <Heart size={19} aria-hidden="true" /> Mes favoris
+        </button>
+        <button type="button" aria-current={page === "documents" ? "page" : undefined} onClick={() => setPage("documents")}>
+          <FileText size={19} aria-hidden="true" /> Mes documents
         </button>
       </nav>
       <section className="settings-content" ref={content} aria-labelledby="settings-section-title">
@@ -127,6 +135,8 @@ function SettingsDialog({ close, canvaOutcome }: { close: () => void; canvaOutco
             <ArrowLeft size={18} aria-hidden="true" /> Applications connectées
           </button>}
           <h2 id="settings-section-title" ref={heading} tabIndex={-1}>{Icon && <Icon size={28} aria-hidden="true" />} {title}</h2>
+          {page === "favorites" && <SettingsFavorites close={close} />}
+          {page === "documents" && <SettingsDocuments close={close} />}
           {page === "general" && <>
             <p className="settings-lead">Tes choix s’appliquent à CappyCap sur ce navigateur.</p>
             <div className="settings-card">{preferences.map((entry) => <PreferenceRow key={entry.key} entry={entry} />)}</div>

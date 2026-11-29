@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowUpRight, House, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
+import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
+
+import { ArrowUpRight, House, LocateFixed, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { readPreference, subscribeToPreferences, usePreference } from "../../lib/preferences";
 import { SettingsButton } from "../settings-panel";
@@ -9,11 +11,13 @@ import { choices, fields, localFields, matchListing, optionalFields, readCriteri
 import { fold } from "../../lib/housing/suggestions";
 import { getHousingFavorites, getWorkspace, homeAnchor, housingKey, housingStatuses as statuses, replaceHousingFavorites,
   subscribeWorkspace, type HousingFavorite as Favorite, type Workspace } from "../../lib/personal/workspace";
-import { CapyMascot } from "../capy-mascot";
 import { PaintedAvatar } from "../botanical-artwork";
 import { Choices, HousingField, SearchButton } from "./housing-fields";
+import { HousingLeads } from "./housing-leads";
 import { ListingCard, listingFacts } from "./listing-card";
+import { HousingWatchResults, HousingWatchSearch, useHousingWatch } from "./housing-watch";
 import styles from "./housing.module.css";
+import cards from "../career/career.module.css";
 
 const storageKey = housingKey;
 const changeEvent = "capycap:housing-change";
@@ -119,8 +123,42 @@ function ListingMap({ listings }: { listings: Listing[] }) {
   </details>;
 }
 
+type SearchMode = "manual" | "watch";
+
+function subscribeToWatchLink(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
+function ModeSwitch({ label, value, onChange }: { label: string; value: SearchMode; onChange: (next: SearchMode) => void }) {
+  return <div className={styles.modeSwitch} role="group" aria-label={label}>
+    <button type="button" aria-pressed={value === "manual"} onClick={() => onChange("manual")}>Manuel</button>
+    <button type="button" aria-pressed={value === "watch"} onClick={() => onChange("watch")}>Veille</button>
+  </div>;
+}
+
 export function HousingSearch() {
+  const watchLink = useSyncExternalStore(subscribeToWatchLink, () => window.location.hash === "#housing-watch", () => false);
+  const linkedMode = watchLink ? "watch" : "manual";
+  const [searchChoice, setSearchMode] = useState<SearchMode>();
+  const [resultChoice, setResultMode] = useState<SearchMode>();
+  const searchMode = searchChoice ?? linkedMode;
+  const resultMode = resultChoice ?? linkedMode;
+  const watch = useHousingWatch();
   const stored = useSyncExternalStore(subscribe, getStored, () => empty);
+  const hasFavorites = stored.favorites.length > 0;
+  useEffect(() => {
+    if (!hasFavorites) return;
+    const focusFavorite = () => {
+      try {
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        if (id.startsWith("logement-")) document.getElementById(id)?.scrollIntoView({ block: "center" });
+      } catch { /* Ignore malformed links. */ }
+    };
+    focusFavorite();
+    window.addEventListener("hashchange", focusFavorite);
+    return () => window.removeEventListener("hashchange", focusFavorite);
+  }, [hasFavorites]);
   const [draft, setDraft] = useState<Criteria | null>(null);
   const criteria = draft ?? stored.criteria;
   const [searched, setSearched] = useState<Criteria | null>(null);
@@ -138,6 +176,7 @@ export function HousingSearch() {
   const locationRequest = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
+  const watchChat = useRef<WatchChatState>({});
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [question, setQuestion] = useState("");
@@ -225,11 +264,19 @@ export function HousingSearch() {
     } catch { setError("Le navigateur n’a pas pu mettre à jour les favoris."); }
   }
 
+  const isFavorite = (item: Listing) => stored.favorites.some(({ listing }) => sameListing(listing, item));
+  function toggleFavorite(item: Listing) {
+    const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
+    if (favorite) changeFavorite(favorite.listing.url, null);
+    else save([item]);
+  }
+
   async function search(input: Criteria) {
     const validated = readCriteria(input);
     if (!validated) throw new Error("Vérifie les critères et les valeurs du formulaire.");
     if (!validated.city && !validated.area) throw new Error("Indique une ville ou une zone géographique.");
     if (!readPreference("location") && validated.anchor === choices.anchor[0]) delete validated.anchor;
+    setResultMode("manual");
     setSearching(true);
     setRetry(undefined);
     try {
@@ -266,6 +313,17 @@ export function HousingSearch() {
     const command = question.trim();
     if (!command) return;
     await run(async () => {
+      const watchReply = await answerWatchChat(command, watchChat.current, { kind: "housing",
+        housing: criteria.anchor === choices.anchor[0] ? {} : readCriteria(criteria) ?? {} });
+      if (watchReply) {
+        if (watchReply.startsWith("Veille logement activée")) {
+          setSearchMode("watch");
+          setResultMode("watch");
+        }
+        setQuestion("");
+        setTurns((old) => [...old.slice(-7), { question: command, reply: watchReply }]);
+        return;
+      }
       const current = readCriteria(criteria);
       if (!current) throw new Error("Corrige les critères invalides du formulaire avant d’utiliser le chat.");
       const intent = await api<Intent>({ action: "interpret", question: command, criteria: current });
@@ -284,6 +342,7 @@ export function HousingSearch() {
           } else reply = "Indique le numéro des annonces visibles à garder.";
           break;
         case "locate":
+          setSearchMode("manual");
           if (readPreference("location")) setConsent(true);
           reply = readPreference("location")
             ? "Autorise la localisation dans le formulaire ou saisis une ville."
@@ -295,10 +354,12 @@ export function HousingSearch() {
           if (!next) throw new Error("Cappy n’a pas pu valider les nouveaux critères.");
           const localPatch = Object.keys(intent.patch).every((field) => (localFields as readonly string[]).includes(field));
           if (intent.action === "filter" && searched && localPatch) {
+            setResultMode("manual");
             applyFilters(intent.patch);
             reply = "J’ai mis à jour les filtres des annonces déjà trouvées.";
             break;
           }
+          setSearchMode("manual");
           setDraft(next);
           if (next.city !== approximate?.city || next.anchor !== choices.anchor[0]) setApproximate(null);
           if (!next.city && !next.area) {
@@ -387,6 +448,11 @@ export function HousingSearch() {
   }
 
   const flexible = new Set(criteria.preferred?.split(",") ?? []);
+  function toggleComparison(item: Listing) {
+    if (compare.some((listing) => sameListing(listing, item))) setCompare((old) => old.filter((listing) => !sameListing(listing, item)));
+    else if (compare.length < 3) setCompare((old) => [...old, item]);
+    else setNotice("Retire une offre du comparatif pour en ajouter une autre.");
+  }
   return <div className={styles.workspace}>
     <div className={styles.messages} aria-live="polite">
       {notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}
@@ -399,7 +465,9 @@ export function HousingSearch() {
           <span className={styles.panelIcon}><House size={25} aria-hidden="true" /></span>
           <h2 id="housing-form-title">Recherche de logement</h2>
         </div>
-        <form ref={form} onSubmit={(event) => {
+        <ModeSwitch label="Mode de recherche" value={searchMode} onChange={setSearchMode} />
+        {searchMode === "watch" ? <HousingWatchSearch watch={watch} initial={criteria.anchor === choices.anchor[0] ? {} : criteria}
+          showResults={() => setResultMode("watch")} /> : <form ref={form} onSubmit={(event) => {
           event.preventDefault();
           if (!busy && !locating) void run(async () => { await search(criteria); });
         }}>
@@ -450,7 +518,7 @@ export function HousingSearch() {
             })}>Autoriser la vérification de l’adresse</button>
           </div>}
           {(criteria.radius || criteria.reference || criteria.commute) && <p>Le rayon est calculé à vol d’oiseau lorsque les deux points sont connus. Les temps de trajet restent à vérifier.</p>}
-        </form>
+        </form>}
       </section>
       <section className={styles.chatPanel} aria-labelledby="housing-chat-title">
         <div className={styles.panelHeader}>
@@ -474,9 +542,17 @@ export function HousingSearch() {
         </div>}
       </section>
     </div>
-    {searched && <section className={styles.resultsPanel} aria-labelledby="housing-results-title" aria-busy={searching}>
+    <section className={styles.resultsPanel} id="housing-watch" aria-labelledby="housing-results-title"
+      aria-busy={resultMode === "manual" ? searching : watch.busy}>
       <div className={styles.resultsHeader}>
-        <h2 id="housing-results-title">Résultats · {searched.city || searched.area}</h2>
+        <h2 id="housing-results-title">Résultats logement</h2>
+        <ModeSwitch label="Source des résultats" value={resultMode} onChange={setResultMode} />
+      </div>
+      {resultMode === "watch" ? <HousingWatchResults watch={watch} favorite={isFavorite}
+        compared={(item) => compare.some((listing) => sameListing(listing, item))}
+        toggleFavorite={toggleFavorite} toggleCompare={toggleComparison} /> : searched ? <>
+      <div className={styles.resultsHeader}>
+        <h3>{searched.city || searched.area}</h3>
         <p className={styles.counter} role="status">{ordered.length} annonce{ordered.length !== 1 ? "s" : ""}</p>
       </div>
       <div className={styles.refiners} aria-label="Filtres des annonces trouvées">
@@ -502,13 +578,9 @@ export function HousingSearch() {
           </div>
         </fieldset>
       </div>
-      {visible.length === 0 ? <div className={styles.emptyResults}>
-        <CapyMascot role="logement" size="sm" />
-        <div><h3>{hasFilters ? "Aucune annonce pour ces filtres" : "Aucune annonce exploitable"}</h3>
-          <p>{hasFilters ? "Essaie d’élargir un filtre ou de lancer une nouvelle recherche Web." : "Essaie un autre quartier ou élargis tes critères."}</p></div>
-      </div> : <div className={styles.stack}>
+      {visible.length > 0 && <div className={styles.stack}>
         <details><summary>Comment les annonces sont classées</summary><p>Le tri privilégie les critères impératifs confirmés, puis les préférences flexibles. Les filtres locaux gardent uniquement les annonces dont les critères filtrés sont confirmés.</p></details>
-        <div className={styles.gallery} aria-label="Galerie des annonces">{visible.map(({ item, match }, index) => {
+        <div className={cards.gallery} aria-label="Galerie des annonces">{visible.map(({ item, match }, index) => {
           const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
           const compared = compare.some((listing) => sameListing(listing, item));
           const quality = match.unknown ? "Informations à vérifier" : match.checks.every(({ result }) => result === "yes") ?
@@ -516,31 +588,14 @@ export function HousingSearch() {
           return <ListingCard key={item.id ?? item.url} listing={item} position={index + 1} favorite={Boolean(favorite)} compared={compared}
             quality={quality} explanation={explain(match.checks)}
             onFavorite={() => favorite ? changeFavorite(favorite.listing.url, null) : save([item])}
-            onCompare={() => {
-              if (compared) setCompare((old) => old.filter((listing) => !sameListing(listing, item)));
-              else if (compare.length < 3) setCompare((old) => [...old, item]);
-              else setNotice("Retire une offre du comparatif pour en ajouter une autre.");
-            }} />;
+            onCompare={() => toggleComparison(item)} />;
         })}</div>
         {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>Voir plus</button>}
         <ListingMap listings={visible.map(({ item }) => item)} />
       </div>}
-      {results.leads.length > 0 && <section className={styles.leadsSection} aria-labelledby="housing-leads-title">
-        <div className={styles.resultsHeader}>
-          <h3 id="housing-leads-title">Pistes à consulter</h3>
-          <p className={styles.leadCount}>{results.leads.length} piste{results.leads.length !== 1 ? "s" : ""}</p>
-        </div>
-        <div className={styles.leadGrid}>{results.leads.map((lead) => <article key={lead.url} className={styles.lead}>
-          <span className={styles.sourceSticker}>{lead.source}</span>
-          <h4>{lead.title}</h4>
-          <p className={styles.leadPlace}><MapPin size={16} aria-hidden="true" />{lead.location ?? "Localisation non confirmée"}</p>
-          <p>{lead.kind === "directory" ? "Plusieurs logements à consulter" : "Informations à vérifier"}</p>
-          <a className={styles.originalLink} href={lead.url} target="_blank" rel="noopener noreferrer">
-            Explorer les offres <ArrowUpRight size={15} aria-hidden="true" />
-          </a>
-        </article>)}</div>
-      </section>}
-    </section>}
+      <HousingLeads leads={results.leads} headingId="housing-leads-title" favorite={isFavorite} toggleFavorite={toggleFavorite} />
+      </> : <p>Lance une recherche manuelle pour afficher ses résultats ici.</p>}
+    </section>
     {compare.length > 0 && <section className="module-card" aria-labelledby="housing-compare-title">
       <h2 id="housing-compare-title">Comparer les logements ({compare.length}/3)</h2>
       <div className={styles.table}><table>
@@ -573,7 +628,7 @@ export function HousingSearch() {
       <div className={styles.cards}>{stored.favorites.map(({ listing, status, rating }) =>
         <article id={homeAnchor(listing)} className={styles.note + " " + styles.stack} key={listing.url}>
           <h3>{listing.title}</h3>
-          <a href={listing.url} target="_blank" rel="noopener noreferrer">Voir l’annonce · {listing.source}</a>
+          <a href={listing.url} target="_blank" rel="noopener noreferrer">{listing.leadKind ? "Ouvrir la piste" : "Voir l’annonce"} · {listing.source}</a>
           <Choices label="Suivi" value={status} noClear options={statuses.map((value) => ({ label: value, value }))}
             onChange={(value) => changeFavorite(listing.url, { status: value as Favorite["status"] })} />
           <Choices label="Note" value={String(rating)} noClear

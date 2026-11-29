@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
       try { result = await complete(config, session, request.nextUrl.searchParams); }
       catch { result = "failed"; }
     }
-    const returnTo = new URL("/?canva=" + result, config.redirect.origin);
+    const returnTo = new URL(result.startsWith("resume-") ?
+      "/rubriques/candidatures?onglet=documents&canvaCV=" + result + "#espace-rubrique" : "/?canva=" + result, config.redirect.origin);
     return NextResponse.redirect(returnTo, { status: 303,
       headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
   } catch (error) { return failure(error); }

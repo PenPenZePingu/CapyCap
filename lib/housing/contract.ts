@@ -71,6 +71,7 @@ export type Listing = {
   equipment?: string[];
   accessibility?: string[];
   available?: boolean;
+  leadKind?: "directory" | "unverified";
   // Only providers with display rights may supply a photo of this listing.
   photo?: ListingPhoto;
   photos?: ListingPhoto[];
@@ -79,6 +80,7 @@ export type Lead = {
   url: string; title: string; source: string;
   kind: "directory" | "unverified"; location?: string;
 };
+export type HousingWatchResult = Listing | Lead;
 export type SearchResults = { listings: Listing[]; leads: Lead[] };
 export type Intent = { action: "search" | "filter" | "explain" | "save" | "locate" | "help"; patch: Criteria; positions: number[] };
 

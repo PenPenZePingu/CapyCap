@@ -7,23 +7,28 @@ import { housingLeads, immojeuneDirectoryLinks, immojeuneReference, outsideArea,
 import { propertyPhotos, readImmojeuneListing } from "./immojeune";
 
 export class HousingError extends Error {
-  constructor(message: string, readonly status = 502, readonly upstreamStatus?: number) { super(message); }
+  constructor(message: string, readonly status = 502, readonly upstreamStatus?: number, readonly watchNotice?: string) { super(message); }
 }
 
 async function requestJson(url: string, provider: string, init: RequestInit) {
   try {
     const response = await fetch(url, { ...init, cache: "no-store", redirect: "error" });
     if (!response.ok) {
-      await response.body?.cancel();
+      await response.body?.cancel().catch(() => undefined);
       if ([401, 403].includes(response.status)) {
         throw new HousingError("Accès " + provider + " refusé (HTTP " + response.status + "). Vérifie la configuration côté serveur.", 503, response.status);
       }
-      if ([429, 432, 433].includes(response.status)) throw new HousingError("Quota " + provider + " atteint. Réessaie plus tard.", 429);
-      throw new HousingError(provider + " est momentanément indisponible.", 502);
+      if ([429, 432, 433].includes(response.status)) throw new HousingError("Quota " + provider + " atteint. Réessaie plus tard.", 429, response.status);
+      if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+        throw new HousingError(provider + " a refusé la requête (HTTP " + response.status + ").", 502, response.status);
+      }
+      throw new HousingError(provider + " est momentanément indisponible (HTTP " + response.status + ").", 502, response.status);
     }
     return await response.json() as unknown;
   } catch (error) {
     if (error instanceof HousingError) throw error;
+    if (init.signal?.aborted) throw new HousingError(provider + " a dépassé le délai de réponse.", 504);
+    if (error instanceof SyntaxError) throw new HousingError(provider + " a renvoyé une réponse illisible.");
     throw new HousingError(provider + " ne répond pas. Réessaie dans un instant.");
   }
 }
@@ -64,6 +69,16 @@ async function discoverWithTavily(criteria: Criteria, headers: HeadersInit, sign
     if (!candidate || outsideArea(candidate.place, criteria)) return [];
     return [{ candidate, excerpt: typeof item.content === "string" ? item.content.slice(0, 8_000) : "" }];
   });
+}
+
+async function discoverWithRetry(criteria: Criteria, headers: HeadersInit, signal: AbortSignal) {
+  try {
+    return await discoverWithTavily(criteria, headers, signal);
+  } catch (error) {
+    if (!(error instanceof HousingError) || signal.aborted ||
+        (error.upstreamStatus !== undefined && error.upstreamStatus !== 408 && error.upstreamStatus < 500)) throw error;
+    return discoverWithTavily(criteria, headers, signal);
+  }
 }
 
 function mergeCandidates(...groups: IndexedCandidate[][]) {
@@ -152,21 +167,36 @@ async function discoverDirectory(batch: IndexedCandidate[], criteria: Criteria, 
 
 const tavily: HousingProvider = {
   async search(criteria) {
-    const primary = process.env.TAVILY_API_KEY?.trim();
-    const legacy = process.env.TAVILY_API_CAPPYCAP?.trim();
-    const key = primary || legacy;
-    if (!key) throw new HousingError("La recherche nécessite TAVILY_API_KEY côté serveur.", 503);
-    let headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+    const names = ["TAVILY_API_KEY", "TAVILY_API_CAPPYCAP"] as const;
+    const checked = new Map<string, string>();
+    const diagnostics: string[] = [];
     const signal = AbortSignal.timeout(26_000);
-    let batch;
-    try {
-      batch = await discoverWithTavily(criteria, headers, signal);
-    } catch (error) {
-      // Retry only when the primary credential is invalid and a distinct
-      // credential for this same service is already configured.
-      if (!(error instanceof HousingError) || error.upstreamStatus !== 401 || !legacy || legacy === key) throw error;
-      headers = { ...headers, Authorization: "Bearer " + legacy };
-      batch = await discoverWithTavily(criteria, headers, signal);
+    let headers: HeadersInit | undefined;
+    let batch: IndexedCandidate[] | undefined;
+    let failure: HousingError | undefined;
+    for (const name of names) {
+      const key = process.env[name]?.trim();
+      if (!key) { diagnostics.push(name + " absente"); continue; }
+      const previous = checked.get(key);
+      if (previous) { diagnostics.push(name + " identique à " + previous); continue; }
+      checked.set(key, name);
+      if (!/^[A-Za-z0-9._~+/=-]+$/.test(key)) {
+        diagnostics.push(name + " mal formatée");
+        continue;
+      }
+      headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+      try {
+        batch = await discoverWithRetry(criteria, headers, signal);
+        break;
+      } catch (error) {
+        if (!(error instanceof HousingError) || ![401, 403].includes(error.upstreamStatus ?? 0)) throw error;
+        failure = error;
+        diagnostics.push(name + " refusée par Tavily (HTTP " + error.upstreamStatus + ")");
+      }
+    }
+    if (!headers || !batch) {
+      throw new HousingError(failure?.message ?? "Vérifie la clé TAVILY_API_KEY côté serveur.", 503, failure?.upstreamStatus,
+        diagnostics.join(" · ") + ". Dans Vercel → Environment Variables, vérifie la valeur Preview pour cette branche. Colle la clé Tavily seule, sans guillemets ni préfixe Bearer, puis redéploie.");
     }
     if (!batch.some(({ candidate }) => candidate.detailId)) {
       try {

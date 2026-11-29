@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
 import { localMobilityAssistant, sampleQuestions } from "../../lib/mobility/assistant";
 import type { MobilityContext } from "../../lib/mobility/profile";
 import { CapyMascot } from "../capy-mascot";
@@ -12,6 +13,7 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
   const [isReplying, setIsReplying] = useState(false);
   const [retryQuestion, setRetryQuestion] = useState<string | null>(null);
   const nextId = useRef(0);
+  const watchChat = useRef<WatchChatState>({});
   const history = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,9 +33,10 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
 
     let response: string;
     try {
-      response = await localMobilityAssistant.reply(trimmed, context);
-    } catch {
-      response = "La réponse n’a pas pu être affichée. Vous pouvez renvoyer votre question.";
+      response = await answerWatchChat(trimmed, watchChat.current) ?? await localMobilityAssistant.reply(trimmed, context);
+    } catch (error) {
+      response = error instanceof Error ? error.message :
+        "La réponse n’a pas pu être affichée. Vous pouvez renvoyer votre question.";
       setRetryQuestion(trimmed);
     } finally {
       setIsReplying(false);

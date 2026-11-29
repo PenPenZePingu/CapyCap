@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const listScope = "design:meta:read";
 export const createScope = "design:content:write";
+export const contentScope = "design:content:read";
+export const resumeScopes = [createScope, contentScope];
 const sessionCookie = "__Host-cappy-canva";
 const sessionSeconds = 28800;
 const callbackPath = "/api/canva/callback";
@@ -56,6 +58,10 @@ function configuration() {
 
 export type Config = ReturnType<typeof configuration>;
 
+export function resumeConfig(config: Config): Config {
+  return { ...config, namespace: config.namespace + "resume-rest:" };
+}
+
 export function getConfig(request: NextRequest) {
   const config = configuration();
   if (request.headers.get("host") !== config.redirect.host) throw new CanvaError(404, "Cette adresse n’est pas configurée pour Canva.");
@@ -104,7 +110,7 @@ export function unseal<T>(config: Config, purpose: string, data: string): T {
   return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")) as T;
 }
 
-export async function requestObject(request: NextRequest): Promise<Record<string, unknown>> {
+export async function requestObject(request: NextRequest, maxBytes = 2048): Promise<Record<string, unknown>> {
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json" || !request.body)
     throw new CanvaError(400, "Requête invalide.");
   const reader = request.body.getReader();
@@ -116,7 +122,7 @@ export async function requestObject(request: NextRequest): Promise<Record<string
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 2048) throw new Error();
+      if (size > maxBytes) throw new Error();
       text += decoder.decode(value, { stream: true });
     }
     const body = JSON.parse(text + decoder.decode());

@@ -56,6 +56,18 @@ Dans la fiche Canva, le bouton grisé **Connecter** accompagné de la liste **Au
 
 Après une modification du callback, enregistrer l’URL complète dans Canva Developers et dans la variable Preview `CANVA_REDIRECT_URI`, puis redéployer la branche. Pour tester la connexion, ouvrir la racine du domaine configuré dans Canva et passer par la fiche **Paramètres → Applications connectées → Canva**.
 
+## Pilote CV Canva
+
+La génération de CV est accessible dans **CV et candidatures → Mon profil et mes documents** avec une session propriétaire. Sur le domaine Production, la configuration Canva et son activation explicite sont requises. Garder la protection Vercel de la Preview active.
+
+Dans Canva Developers, conserver **Canva REST APIs**, le même callback Preview et les mêmes identifiants d’application. Le CV utilise les scopes `design:content:write` et `design:content:read`. Le bouton **Autoriser Canva pour mon CV** lance un consentement OAuth PKCE distinct de l’intégration de Paramètres. Un consentement CV REST déjà accordé reste valable. [Import de designs Canva](https://www.canva.dev/docs/apps/rest-apis/reference/design-imports/create-design-import-job/)
+
+Le PDF source est lu dans le navigateur. Après consentement à Groq, Cappy structure et reformule le parcours, vérifie les formulations à partir de citations sources et présente les informations à compléter. Le CV est relu avant son envoi à Canva. L’option photo réserve un cadre vide pour un portrait. Le mode ATS compose une colonne de texte, sans garantie de compatibilité avec tous les ATS.
+
+CappyCap compose une maquette A4 à partir de blocs de texte et de formes PPTX. Canva l’importe en tant que design et fournit le PDF via son API REST. Une fois vérifié, le PDF est enregistré dans **Mes documents**. Si une offre est sélectionnée, il apparaît aussi dans le dossier de candidature, avec ses versions précédentes, et la tâche CV de ce dossier est cochée. Les tâches serveur sont chiffrées dans Redis et expirent après 30 minutes sans mise à jour. Une révision crée un nouveau design. [Export PDF Canva](https://www.canva.dev/docs/apps/rest-apis/reference/exports/create-design-export-job/)
+
+Pour une validation de bout en bout sur la Preview, utiliser un parcours fictif et un CV d’une page sans photo. Ouvrir le PDF, vérifier qu’il contient les passages retenus, le télécharger, puis demander une révision et télécharger cette nouvelle version.
+
 ## Activer Canva en Production
 
 Conserver le callback Preview et ajouter `https://capy-cap.vercel.app/api/canva/callback` comme deuxième URL dans Canva Developers. Créer les variables du tableau dans l’environnement **Production** de Vercel, avec ce nouveau callback. Générer des clés `CANVA_OWNER_KEY` et `CANVA_TOKEN_KEY` distinctes des clés Preview. Ajouter `CANVA_ENABLE_PRODUCTION=true`, puis relancer le déploiement de Production.

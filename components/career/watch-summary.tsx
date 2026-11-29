@@ -1,0 +1,81 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { watchApi, watchEvent, WatchRequestError } from "../../lib/career/watch-client";
+import { housingWatchHref, watchHref, type WatchView } from "../../lib/career/watch-contract";
+import type { Criteria, HousingWatchResult } from "../../lib/housing/contract";
+import { PaintedAvatar } from "../botanical-artwork";
+import { SettingsButton } from "../settings-panel";
+import styles from "./career.module.css";
+
+function Recap({ view, kind }: { view: WatchView | WatchView<Criteria, HousingWatchResult>; kind: "career" | "housing" }) {
+  if (!view.active && !view.runs.length && !view.offerCount) return null;
+  const latest = view.runs[0];
+  const unit = kind === "housing" ? "résultat" : "offre";
+  return <div className={styles.tile}>
+    <h3>{kind === "housing" ? "Logement" : "Stages et emplois"}</h3>
+    {view.unreadRuns > 0 ? <p>J’ai lancé {view.unreadRuns} recherche{view.unreadRuns > 1 ? "s" : ""} depuis ta dernière lecture et ajouté {view.unread} {unit}{view.unread > 1 ? "s" : ""}.</p> :
+      <p>{view.active ? "Ta veille est active." : "Ta veille est en pause."} {view.offerCount > 0 && `${view.offerCount} ${unit}(s) restent consultables.`}</p>}
+    {view.offers.some(({ discovered }) => discovered > view.seen) &&
+      <ul>{view.offers.filter(({ discovered }) => discovered > view.seen).map(({ offer }) => <li key={("id" in offer ? offer.id : undefined) ?? offer.url}>
+        {offer.title}{"employer" in offer ? " · " + offer.employer : offer.location ? " · " + offer.location : ""}
+        {"kind" in offer && " · Piste à consulter"}
+      </li>)}</ul>}
+    {latest?.notice && <p>{latest.notice}</p>}
+    <a className={styles.action} href={kind === "housing" ? housingWatchHref : watchHref}>
+      {kind === "housing" ? "Voir les résultats logement" : "Voir les offres et l’activité"}
+    </a>
+  </div>;
+}
+
+export function WatchSummary() {
+  const [view, setView] = useState<WatchView>();
+  const [housing, setHousing] = useState<WatchView<Criteria, HousingWatchResult>>();
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    let current: AbortController | undefined;
+    function refresh() {
+      if (document.visibilityState === "hidden") return;
+      current?.abort();
+      const controller = new AbortController();
+      current = controller;
+      void Promise.allSettled([
+        watchApi<WatchView>(undefined, "?summary=1", controller.signal),
+        watchApi<WatchView<Criteria, HousingWatchResult>>(undefined, "?summary=1", controller.signal, "housing"),
+      ]).then(([careerResult, housingResult]) => {
+        if (controller.signal.aborted) return;
+        setView(careerResult.status === "fulfilled" ? careerResult.value : undefined);
+        setHousing(housingResult.status === "fulfilled" ? housingResult.value : undefined);
+        setLocked([careerResult, housingResult].some((result) => result.status === "rejected" &&
+          result.reason instanceof WatchRequestError && result.reason.status === 401));
+      });
+    }
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener(watchEvent, refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      current?.abort();
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener(watchEvent, refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  if (locked) return <section className={styles.root} aria-labelledby="home-watch-title">
+    <div className={styles.panel}>
+      <h2 id="home-watch-title">Tes veilles avec Cappy</h2>
+      <p>Ouvre ta session propriétaire dans Paramètres → Applications connectées → Canva pour consulter ton récapitulatif privé.</p>
+      <SettingsButton label="Ouvrir les paramètres" />
+    </div>
+  </section>;
+  if (![view, housing].some((item) => item && (item.active || item.runs.length || item.offerCount))) return null;
+  return <section className={styles.root} aria-labelledby="home-watch-title">
+    <div className={styles.panel}>
+      <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="home-watch-title">Tes veilles avec Cappy</h2></div>
+      <div className={styles.grid}>
+        {view && <Recap view={view} kind="career" />}
+        {housing && <Recap view={housing} kind="housing" />}
+      </div>
+    </div>
+  </section>;
+}

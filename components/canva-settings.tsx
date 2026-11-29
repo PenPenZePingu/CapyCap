@@ -2,6 +2,7 @@
 
 import { ArrowRight, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { watchEvent } from "../lib/career/watch-client";
 
 type Connection = { connected: boolean; read: boolean; create: boolean };
 type Design = { id: string; title: string; url?: string };
@@ -93,7 +94,11 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
     event.preventDefault();
     const key = new FormData(event.currentTarget).get("key");
     event.currentTarget.reset();
-    void run(async () => { await request("owner", "POST", { key }); await refresh(); });
+    void run(async () => {
+      await request("owner", "POST", { key });
+      window.dispatchEvent(new Event(watchEvent));
+      await refresh();
+    });
   }
 
   function connect(create: boolean) {
@@ -150,6 +155,7 @@ export function CanvaSettings({ outcome }: { outcome?: string }) {
         })}>Déconnecter Canva</button>}
         <button type="button" className="settings-connect" disabled={busy} onClick={() => void run(async () => {
           await request("owner", "DELETE");
+          window.dispatchEvent(new Event(watchEvent));
           await refresh();
         })}>Fermer la session propriétaire</button>
       </div>

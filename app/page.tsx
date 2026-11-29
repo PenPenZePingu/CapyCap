@@ -4,6 +4,7 @@ import { AssistantSearch } from "../components/assistant-search";
 import { PaintedLandscape } from "../components/botanical-artwork";
 import { CapyHero } from "../components/capy-hero";
 import { PersonalReminders } from "../components/career/reminders";
+import { WatchSummary } from "../components/career/watch-summary";
 import { DashboardProjects } from "../components/dashboard-projects";
 import { HomeCappy, HomeCappyProvider } from "../components/home-cappy";
 import { MarqueeBanner } from "../components/marquee-banner";
@@ -32,6 +33,7 @@ export default function DashboardPage() {
         <MarqueeBanner />
 
         <div className="world-content">
+          <WatchSummary />
           <PersonalReminders />
           <DashboardProjects />
           <AssistantSearch />
