@@ -14,16 +14,21 @@ async function requestJson(url: string, provider: string, init: RequestInit) {
   try {
     const response = await fetch(url, { ...init, cache: "no-store", redirect: "error" });
     if (!response.ok) {
-      await response.body?.cancel();
+      await response.body?.cancel().catch(() => undefined);
       if ([401, 403].includes(response.status)) {
         throw new HousingError("Accès " + provider + " refusé (HTTP " + response.status + "). Vérifie la configuration côté serveur.", 503, response.status);
       }
-      if ([429, 432, 433].includes(response.status)) throw new HousingError("Quota " + provider + " atteint. Réessaie plus tard.", 429);
-      throw new HousingError(provider + " est momentanément indisponible.", 502);
+      if ([429, 432, 433].includes(response.status)) throw new HousingError("Quota " + provider + " atteint. Réessaie plus tard.", 429, response.status);
+      if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+        throw new HousingError(provider + " a refusé la requête (HTTP " + response.status + ").", 502, response.status);
+      }
+      throw new HousingError(provider + " est momentanément indisponible (HTTP " + response.status + ").", 502, response.status);
     }
     return await response.json() as unknown;
   } catch (error) {
     if (error instanceof HousingError) throw error;
+    if (init.signal?.aborted) throw new HousingError(provider + " a dépassé le délai de réponse.", 504);
+    if (error instanceof SyntaxError) throw new HousingError(provider + " a renvoyé une réponse illisible.");
     throw new HousingError(provider + " ne répond pas. Réessaie dans un instant.");
   }
 }
@@ -64,6 +69,16 @@ async function discoverWithTavily(criteria: Criteria, headers: HeadersInit, sign
     if (!candidate || outsideArea(candidate.place, criteria)) return [];
     return [{ candidate, excerpt: typeof item.content === "string" ? item.content.slice(0, 8_000) : "" }];
   });
+}
+
+async function discoverWithRetry(criteria: Criteria, headers: HeadersInit, signal: AbortSignal) {
+  try {
+    return await discoverWithTavily(criteria, headers, signal);
+  } catch (error) {
+    if (!(error instanceof HousingError) || signal.aborted ||
+        (error.upstreamStatus !== undefined && error.upstreamStatus !== 408 && error.upstreamStatus < 500)) throw error;
+    return discoverWithTavily(criteria, headers, signal);
+  }
 }
 
 function mergeCandidates(...groups: IndexedCandidate[][]) {
@@ -171,7 +186,7 @@ const tavily: HousingProvider = {
       }
       headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
       try {
-        batch = await discoverWithTavily(criteria, headers, signal);
+        batch = await discoverWithRetry(criteria, headers, signal);
         break;
       } catch (error) {
         if (!(error instanceof HousingError) || ![401, 403].includes(error.upstreamStatus ?? 0)) throw error;

@@ -29,10 +29,17 @@ export async function housingWatchFromChat(text: string, initial: Criteria, sign
 
 export const housingWatch = createWatch<Criteria, Listing>("housing-watch", async (criteria) => {
   try {
-    const result = await searchHousingListings(criteria);
-    return { offers: result.listings.filter((offer) => !matchListing(offer, criteria).rejected) };
+    const saved = housingWatchCriteria(criteria);
+    const result = await searchHousingListings(saved);
+    const offers = result.listings.filter((offer) => !matchListing(offer, saved).rejected);
+    if (!offers.length && result.leads.length) return {
+      offers, notice: "La recherche a abouti. Les sites ont renvoyé des pistes, mais aucune annonce correspondant aux critères n’a pu être vérifiée.",
+    };
+    return { offers };
   } catch (error) {
-    if (error instanceof HousingError && error.watchNotice) return { offers: [], notice: error.watchNotice };
+    if (error instanceof HousingError) return { offers: [], notice: error.watchNotice ?? error.message };
+    if (error instanceof CanvaError) return { offers: [], notice: "Les critères enregistrés sont incomplets ou invalides. Vérifie-les dans les paramètres de la veille." };
+    console.error("[housing-watch] Erreur interne pendant la recherche", { errorType: error instanceof TypeError ? "TypeError" : "unknown" });
     throw error;
   }
 }, (offer) => offer.id ?? offer.url);
