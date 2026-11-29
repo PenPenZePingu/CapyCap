@@ -7,6 +7,7 @@ import { PaintedLandscape } from "../../../components/botanical-artwork";
 import { CapyHero } from "../../../components/capy-hero";
 import { CareerWorkspace } from "../../../components/career/career-workspace";
 import { HousingSearch } from "../../../components/housing/housing-search";
+import { StudentSupport } from "../../../components/student-support/student-support";
 import { sectionArtwork } from "../../../lib/capy-sections";
 import { sections } from "../../../lib/sections";
 
@@ -16,7 +17,7 @@ const moduleHeadlines: Record<string, { first: string; second: string }> = {
   logement: { first: "Trouve ton", second: "logement" },
   formations: { first: "Trace ton", second: "parcours!" },
   demarches: { first: "Fais simple", second: "et avance!" },
-  aides: { first: "Trouve", second: "tes aides!" },
+  aides: { first: "Aides, droits", second: "et budget" },
   evenements: { first: "Sors des", second: "sentiers!" },
   agents: { first: "Imagine", second: "ton agent!" },
 };
@@ -43,7 +44,7 @@ export default async function SectionPage({ params }: SectionPageProps) {
   const headline = career
     ? rubrique === "candidatures" ? { first: "CV et", second: "candidatures" } : { first: "Stages", second: "et emplois" }
     : moduleHeadlines[section.slug] ?? { first: "Ton cap", second: section.title };
-  const activeWorld = rubrique === "logement" || career;
+  const activeWorld = rubrique === "logement" || rubrique === "aides" || career;
 
   return (
     <div className="module-page painted-world" data-world={rubrique}>
@@ -55,14 +56,14 @@ export default async function SectionPage({ params }: SectionPageProps) {
         description={section.detail}
         role={role} ornament={<Icon size={37} strokeWidth={2.2} />}>
         {activeWorld ? <a href="#espace-rubrique" className="sticker-button launch-button">
-          {rubrique === "logement" ? "Chercher un logement" : rubrique === "candidatures" ? "Ouvrir mes documents" : "Explorer les offres"}
+          {rubrique === "logement" ? "Chercher un logement" : rubrique === "aides" ? "Ouvrir mes aides et mon budget" : rubrique === "candidatures" ? "Ouvrir mes documents" : "Explorer les offres"}
           <ArrowDown size={17} aria-hidden="true" />
         </a> : <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>}
         <AnimatedLink className="scene-return" href="/" aria-label="Retour au tableau de bord"><ArrowLeft size={19} aria-hidden="true" /></AnimatedLink>
       </CapyHero>
 
       <div id="espace-rubrique" className="world-content">
-      {rubrique === "logement" ? <HousingSearch /> : career ?
+      {rubrique === "logement" ? <HousingSearch /> : rubrique === "aides" ? <StudentSupport /> : career ?
         <Suspense fallback={<p>Chargement de l’espace carrière…</p>}><CareerWorkspace initial={rubrique === "candidatures" ? "documents" : "explorer"} /></Suspense> :
         <div className="module-grid">
         <section className="module-card" aria-labelledby="module-status-title">

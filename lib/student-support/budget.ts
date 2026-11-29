@@ -1,0 +1,76 @@
+export const baseCategories = ["Logement", "Alimentation", "Transport", "Santé", "Études", "Laverie", "Loisirs", "Autres"];
+export const periods = { day: "Jour", week: "Semaine", month: "Mois", year: "Année" } as const;
+export type Period = keyof typeof periods;
+export type Operation = {
+  id: string; label: string; category: string; date: string; cents: number; type: "income" | "expense";
+  planned: boolean; aidId?: string;
+};
+export type Envelope = { month: string; category: string; cents: number };
+export type MoneyDraft = { label: string; category: string; date: string; amount: string; type: Operation["type"]; planned: boolean; aidId?: string };
+
+export function moneyCents(input: string) {
+  const text = input.trim().replace(",", ".");
+  if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(text)) return null;
+  const [whole, fraction = ""] = text.split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+export const money = (cents: number) => euros.format(cents / 100);
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+export const today = () => iso(new Date());
+export function validDate(value: string) {
+  const date = new Date(value + "T00:00:00Z");
+  return /^(?:19|20|21)\d{2}-\d{2}-\d{2}$/.test(value) && Number.isFinite(+date) && iso(date) === value;
+}
+
+export function windowFor(period: Period, reference: string) {
+  const start = new Date((validDate(reference) ? reference : today()) + "T00:00:00Z");
+  if (period === "year") start.setUTCMonth(0, 1);
+  if (period === "month") start.setUTCDate(1);
+  if (period === "week") start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);
+  const end = new Date(start);
+  if (period === "year") end.setUTCFullYear(end.getUTCFullYear() + 1);
+  else if (period === "month") end.setUTCMonth(end.getUTCMonth() + 1);
+  else end.setUTCDate(end.getUTCDate() + (period === "week" ? 7 : 1));
+  return { start: iso(start), end: iso(end) };
+}
+
+export function totals(operations: Operation[]) {
+  return operations.reduce((out, operation) => {
+    if (operation.type === "income") {
+      if (operation.planned) out.plannedIncome += operation.cents;
+      else out.income += operation.cents;
+    } else if (operation.planned) out.plannedExpense += operation.cents;
+    else out.expense += operation.cents;
+    return out;
+  }, { income: 0, expense: 0, plannedIncome: 0, plannedExpense: 0 });
+}
+
+export function chartSeries(period: Period, start: string, end: string, operations: Operation[]) {
+  const cursor = new Date(start + "T00:00:00Z");
+  const series = [];
+  const formatter = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...(period === "year" ? { month: "short" } : { day: "numeric", month: "short" }) });
+  while (iso(cursor) < end) {
+    const key = iso(cursor).slice(0, period === "year" ? 7 : 10);
+    series.push({ key, label: formatter.format(cursor), ...totals(operations.filter(({ date }) => date.startsWith(key))) });
+    if (period === "year") cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    else cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return series;
+}
+
+const csvField = (field: string) => {
+  const safe = /^[\s\u0000-\u001f]*[=+@\-]|^[\t\r\n]/u.test(field) ? "'" + field : field;
+  return '"' + safe.replace(/"/g, '""') + '"';
+};
+
+export function budgetCsv(operations: Operation[], envelopes: Envelope[]) {
+  const amount = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+  const rows = [
+    ["Type", "Date ou mois", "Libellé", "Catégorie", "Statut", "Montant (EUR)"],
+    ...operations.map((entry) => [entry.type === "income" ? "Entrée" : "Dépense", entry.date, entry.label, entry.category,
+      entry.planned ? "Prévue" : "Enregistrée", amount(entry.cents)]),
+    ...envelopes.map((entry) => ["Enveloppe", entry.month, entry.category, entry.category, "Plafond", amount(entry.cents)]),
+  ];
+  return "\ufeff" + rows.map((row) => row.map(csvField).join(";")).join("\r\n") + "\r\n";
+}
