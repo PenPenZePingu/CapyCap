@@ -9,6 +9,7 @@ import { watchApi, watchEvent, WatchRequestError } from "../../lib/career/watch-
 import type { WatchView } from "../../lib/career/watch-contract";
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { favoriteKey, saveOpportunity, setFavorite } from "../../lib/personal/workspace";
+import { SettingsButton } from "../settings-panel";
 import { OpportunityCard } from "./opportunity-card";
 import { SearchFields } from "./search-fields";
 import styles from "./career.module.css";
@@ -29,6 +30,7 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
   const [cv, setCv] = useState("");
   const [consent, setConsent] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [problem, setProblem] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,8 +60,14 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
         if (first && result.mode) setMode(result.mode);
         first = false;
         setUnlocked(true);
+        setLocked(false);
+        setProblem("");
       }).catch((error) => {
-        if (!request.signal.aborted) setProblem(error instanceof Error ? error.message : "Impossible de charger la veille.");
+        if (!request.signal.aborted) {
+          setUnlocked(false);
+          setLocked(error instanceof WatchRequestError && error.status === 401);
+          setProblem(error instanceof Error ? error.message : "Impossible de charger la veille.");
+        }
       });
     }
     refresh();
@@ -78,7 +86,7 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
     try { await task(controller.signal); }
     catch (error) {
       if (!controller.signal.aborted) {
-        if (error instanceof WatchRequestError && error.status === 401) setUnlocked(false);
+        if (error instanceof WatchRequestError && error.status === 401) { setUnlocked(false); setLocked(true); }
         setProblem(error instanceof Error ? error.message : "L’action a échoué.");
       }
     } finally {
@@ -132,6 +140,7 @@ export function CareerWatch({ initialCriteria, initialText, select }: {
     <div className={styles.header}><Radar size={29} aria-hidden="true" /><h2 id="career-watch-title">Veille Cappy</h2></div>
     {!view && !problem && <p role="status">Chargement de la veille…</p>}
     {problem && <p role="alert">{problem}</p>}
+    {locked && <SettingsButton label="Ouvrir les paramètres pour déverrouiller la veille" />}
     {unlocked && view && <>
       <label className={styles.check}><input type="checkbox" checked={view.active} disabled={stopping || (busy && !view.active)}
         onChange={(event) => {

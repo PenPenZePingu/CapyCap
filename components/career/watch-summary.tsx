@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { watchApi, watchEvent } from "../../lib/career/watch-client";
+import { watchApi, watchEvent, WatchRequestError } from "../../lib/career/watch-client";
 import { watchHref, type WatchView } from "../../lib/career/watch-contract";
 import { PaintedAvatar } from "../botanical-artwork";
+import { SettingsButton } from "../settings-panel";
 import styles from "./career.module.css";
 
 export function WatchSummary() {
   const [view, setView] = useState<WatchView>();
+  const [locked, setLocked] = useState(false);
   useEffect(() => {
     let current: AbortController | undefined;
     function refresh() {
@@ -16,8 +18,15 @@ export function WatchSummary() {
       const controller = new AbortController();
       current = controller;
       void watchApi<WatchView>(undefined, "?summary=1", controller.signal)
-        .then((result) => { if (!controller.signal.aborted) setView(result); })
-        .catch(() => { if (!controller.signal.aborted) setView(undefined); });
+        .then((result) => {
+          if (!controller.signal.aborted) { setView(result); setLocked(false); }
+        })
+        .catch((error) => {
+          if (!controller.signal.aborted) {
+            setView(undefined);
+            setLocked(error instanceof WatchRequestError && error.status === 401);
+          }
+        });
     }
     refresh();
     window.addEventListener("pageshow", refresh);
@@ -30,6 +39,13 @@ export function WatchSummary() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+  if (locked) return <section className={styles.root} aria-labelledby="home-watch-title">
+    <div className={styles.panel}>
+      <h2 id="home-watch-title">Ta veille avec Cappy</h2>
+      <p>Ouvre ta session propriétaire dans Paramètres → Applications connectées → Canva pour consulter ton récapitulatif privé.</p>
+      <SettingsButton label="Ouvrir les paramètres" />
+    </div>
+  </section>;
   if (!view || (!view.active && !view.runs.length && !view.offerCount)) return null;
   const latest = view.runs[0];
   return <section className={styles.root} aria-labelledby="home-watch-title">
