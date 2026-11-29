@@ -43,8 +43,9 @@ function Field({ field, criteria, set }: { field: CareerField; criteria: CareerC
     placeholder={field === "languages" ? "Anglais, français…" : undefined} onChange={(event) => edit(event.target.value)} /></label>;
 }
 
-export function SearchFields({ criteria, set, search, busy }: {
+export function SearchFields({ criteria, set, search, busy, submitLabel = "Laisser Cappy chercher", busyLabel = "Cappy cherche…" }: {
   criteria: CareerCriteria; set: (next: CareerCriteria) => void; search: (criteria: CareerCriteria) => void; busy: boolean;
+  submitLabel?: string; busyLabel?: string;
 }) {
   const [term, setTerm] = useState("");
   const suggestions = keywordSuggestions(term, criteria.sector).filter((value) =>
@@ -99,7 +100,7 @@ export function SearchFields({ criteria, set, search, busy }: {
       </div></details>
     </fieldset>
     <button className={styles.launch} disabled={busy} type="submit"><Search size={22} aria-hidden="true" />
-      {busy ? "Cappy cherche…" : "Laisser Cappy chercher"}</button>
+      {busy ? busyLabel : submitLabel}</button>
   </form>;
 }
 

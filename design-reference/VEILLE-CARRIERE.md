@@ -1,0 +1,21 @@
+# Veille stages et emplois en Preview
+
+La veille est réservée au pilote propriétaire sur `feature/cappycap-visual-redesign`. Elle est inactive par défaut. Les autorisations, critères et offres sont stockés côté serveur et chiffrés avec le stockage Redis existant. Cappy utilise la recherche carrière existante et ne conserve que ses offres vérifiées. La lecture du profil ou d’un CV nécessite un consentement ponctuel. Les recherches suivantes utilisent les critères relus et enregistrés.
+
+## Paramétrer le déclencheur
+
+1. Dans les variables **Preview** de Vercel, ajouter `CAREER_WATCH_SECRET` pour la branche. La valeur doit être un secret dédié aléatoire de 32 caractères au minimum. Par exemple, générer une valeur avec `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. Enregistrer et redéployer la Preview.
+2. Dans les réglages Vercel du projet, créer un **Protection Bypass for Automation**. Conserver la protection Vercel et garder la valeur privée. [Protection Vercel pour l’automatisation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)
+3. Dans un planificateur HTTP, par exemple QStash du compte Upstash existant, créer une tâche **POST** vers `https://cappycap-canva-preview.vercel.app/api/career/watch/tick`. Programmer `*/30 * * * *`. Les callbacks vérifient si la veille est active et si la recherche est due. Cappy lance au maximum une recherche automatique toutes les six heures environ.
+4. Configurer les en-têtes de la requête destinée à CappyCap dans le planificateur.
+
+| En-tête de destination | Valeur |
+| --- | --- |
+| `Authorization` | `Bearer ` suivi de la valeur de `CAREER_WATCH_SECRET`. |
+| `x-vercel-protection-bypass` | Le secret de contournement Vercel pour l’automatisation. |
+
+Si le planning est créé par l’API QStash, utiliser les en-têtes `Upstash-Forward-Authorization` et `Upstash-Forward-x-vercel-protection-bypass`. Le corps peut être vide. Ne place pas les secrets dans l’URL. [Planifications QStash](https://upstash.com/docs/qstash/api-reference/schedules/create-a-schedule)
+
+## Vérifier
+
+Dans **Stages et emplois → Veille Cappy**, ouvrir une session propriétaire, choisir les critères, puis activer la veille. L’onglet affiche les recherches manuelles et automatiques séparément. Le récapitulatif de l’accueil reflète les nouvelles offres et l’activité depuis la dernière lecture. La case de veille et la commande « Désactive la veille » arrêtent les prochaines recherches. Les offres restent consultables après l’arrêt, et une recherche déjà partie ne peut plus ajouter de résultats après la désactivation.

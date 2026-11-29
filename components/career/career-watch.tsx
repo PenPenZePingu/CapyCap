@@ -1,0 +1,204 @@
+"use client";
+
+import { Radar } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { CareerCriteria, Opportunity } from "../../lib/career/contract";
+import { confirmedFacts } from "../../lib/career/document";
+import { matchOpportunity } from "../../lib/career/matching";
+import { watchApi, watchEvent, WatchRequestError } from "../../lib/career/watch-client";
+import type { WatchView } from "../../lib/career/watch-contract";
+import { useWorkspace } from "../../lib/personal/use-workspace";
+import { favoriteKey, saveOpportunity, setFavorite } from "../../lib/personal/workspace";
+import { OpportunityCard } from "./opportunity-card";
+import { SearchFields } from "./search-fields";
+import styles from "./career.module.css";
+
+const dateLabel = (date: number) => new Date(date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+const summarize = (value: string) => value.replace(/\bhttps?:\/\/\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+?\d[\d .()-]{8,}\d/gi, "").trim();
+const cleaned = (criteria: CareerCriteria) => Object.fromEntries(Object.entries(criteria).filter(([, value]) => value !== "")) as CareerCriteria;
+
+export function CareerWatch({ initialCriteria, initialText, select }: {
+  initialCriteria: CareerCriteria; initialText?: string; select: (offer: Opportunity) => void;
+}) {
+  const workspace = useWorkspace();
+  const [view, setView] = useState<WatchView>();
+  const [criteria, setCriteria] = useState(initialCriteria);
+  const [mode, setMode] = useState<"criteria" | "profile">("criteria");
+  const [text, setText] = useState(initialText ?? "");
+  const [includeProfile, setIncludeProfile] = useState(true);
+  const [cv, setCv] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const saving = useRef(false);
+  const current = useRef<AbortController | null>(null);
+  const cvs = Object.values(workspace.documents).filter(({ kind }) => kind === "cv");
+  const evidence = summarize([
+    ...(includeProfile ? confirmedFacts(workspace.profile).map(({ text }) => text) : []),
+    ...(cv && workspace.documents[cv] ? workspace.documents[cv].draft.sections
+      .filter(({ title }) => title.trim() && !/contact|coordonn|identit/i.test(title)).map(({ title, body }) => title + "\n" + body) : []),
+  ].join("\n")).slice(0, 6500);
+
+  useEffect(() => {
+    let controller: AbortController | undefined;
+    let first = true;
+    function refresh() {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      void watchApi<WatchView>(undefined, "", request.signal).then((result) => {
+        if (request.signal.aborted) return;
+        setView(result);
+        setOffset(result.offers.length);
+        if (first && result.criteria) setCriteria(result.criteria);
+        if (first && result.mode) setMode(result.mode);
+        first = false;
+        setUnlocked(true);
+      }).catch((error) => {
+        if (!request.signal.aborted) setProblem(error instanceof Error ? error.message : "Impossible de charger la veille.");
+      });
+    }
+    refresh();
+    window.addEventListener(watchEvent, refresh);
+    return () => { controller?.abort(); current.current?.abort(); window.removeEventListener(watchEvent, refresh); };
+  }, []);
+
+  async function mutate(task: (signal: AbortSignal) => Promise<void>) {
+    if (saving.current) return;
+    saving.current = true;
+    const controller = new AbortController();
+    current.current = controller;
+    setBusy(true);
+    setProblem("");
+    setMessage("");
+    try { await task(controller.signal); }
+    catch (error) {
+      if (!controller.signal.aborted) {
+        if (error instanceof WatchRequestError && error.status === 401) setUnlocked(false);
+        setProblem(error instanceof Error ? error.message : "L’action a échoué.");
+      }
+    } finally {
+      saving.current = false;
+      current.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  async function searchNow(signal: AbortSignal) {
+    const result = await watchApi<WatchView & { outcome: string }>({ action: "run" }, "", signal);
+    setView(result);
+    setOffset(result.offers.length);
+    if (result.outcome === "busy" || result.outcome === "early") setMessage("Une recherche est en cours ou vient d’être effectuée.");
+    window.dispatchEvent(new Event(watchEvent));
+  }
+
+  function activate(next: CareerCriteria) {
+    void mutate(async (signal) => {
+      const updated = await watchApi<WatchView>({ action: "start", mode, criteria: cleaned(next) }, "", signal);
+      setView(updated);
+      setOffset(updated.offers.length);
+      window.dispatchEvent(new Event(watchEvent));
+      await searchNow(signal);
+    });
+  }
+
+  const seen = () => void mutate(async (signal) => {
+    const updated = await watchApi<WatchView>({ action: "seen", snapshot: view?.snapshot }, "", signal);
+    setView(updated);
+    setOffset(updated.offers.length);
+    window.dispatchEvent(new Event(watchEvent));
+  });
+
+  async function deactivate() {
+    current.current?.abort();
+    setStopping(true);
+    setProblem("");
+    try {
+      const updated = await watchApi<WatchView>({ action: "stop" });
+      setView(updated);
+      setOffset(updated.offers.length);
+      setMessage("Veille arrêtée. Les offres restent ici.");
+      window.dispatchEvent(new Event(watchEvent));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "Impossible d’arrêter la veille.");
+    } finally { setStopping(false); setBusy(false); }
+  }
+
+  return <section id="career-watch" className={styles.panel} aria-labelledby="career-watch-title">
+    <div className={styles.header}><Radar size={29} aria-hidden="true" /><h2 id="career-watch-title">Veille Cappy</h2></div>
+    {!view && !problem && <p role="status">Chargement de la veille…</p>}
+    {problem && <p role="alert">{problem}</p>}
+    {unlocked && view && <>
+      <label className={styles.check}><input type="checkbox" checked={view.active} disabled={stopping || (busy && !view.active)}
+        onChange={(event) => {
+          if (event.target.checked) activate(criteria);
+          else void deactivate();
+        }} /> Activer la veille stages et emplois</label>
+      <p>{view.active ? "Veille active" : "Veille en pause"} · Une recherche toutes les six heures quand le déclencheur est configuré.</p>
+      {!view.configured && <p>Le déclencheur automatique reste à configurer. Tu peux déjà lancer une recherche manuelle dans cet onglet.</p>}
+      {view.configured && view.active && !view.runs.some((run) => run.mode === "scheduled") &&
+        <p>En attente de la première recherche automatique confirmée.</p>}
+      {view.active && <button type="button" disabled={busy} onClick={() => void mutate(searchNow)}>Chercher maintenant</button>}
+      <details open={!view.active}>
+        <summary>Configurer ce que Cappy recherche</summary>
+        <label>Comment veux-tu que je cherche ?
+          <select value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as typeof mode); setConsent(false); }}>
+            <option value="criteria">J’ai des critères précis</option>
+            <option value="profile">Propose-moi des offres adaptées à mon profil</option>
+          </select>
+        </label>
+        {mode === "profile" && <>
+          <label className={styles.check}><input type="checkbox" checked={includeProfile} disabled={busy}
+            onChange={(event) => { setIncludeProfile(event.target.checked); setConsent(false); }} /> Utiliser mon profil professionnel enregistré</label>
+          <label>CV déjà enregistré<select value={cv} disabled={busy} onChange={(event) => { setCv(event.target.value); setConsent(false); }}>
+            <option value="">Aucun CV ajouté</option>
+            {cvs.map((document) => <option key={document.id} value={document.id}>{document.draft.title}</option>)}
+          </select></label>
+        </>}
+        <label>{mode === "profile" ? "Précisions sur mon parcours ou mes préférences" : "Décris à Cappy ce que tu cherches"}
+          <textarea value={text} disabled={busy} maxLength={1500} onChange={(event) => { setText(event.target.value); setConsent(false); }}
+            placeholder="Par exemple, un stage en analyse de données, en France ou en Belgique." />
+        </label>
+        <label className={styles.check}><input type="checkbox" checked={consent} disabled={busy} onChange={(event) => setConsent(event.target.checked)} />
+          J’autorise Groq à proposer des critères à partir des informations choisies.</label>
+        <button type="button" disabled={busy || !consent || !(text.trim() || (mode === "profile" && evidence))}
+          onClick={() => void mutate(async (signal) => {
+            const next = await watchApi<{ criteria: CareerCriteria }>({ action: "suggest", mode, consent, text: summarize(text), evidence }, "", signal);
+            setCriteria(next.criteria);
+            setMessage("Critères proposés. Relis-les avant d’activer la veille.");
+          })}>Cappy, propose des critères</button>
+        <SearchFields criteria={criteria} set={setCriteria} search={activate} busy={busy}
+          submitLabel={view.active ? "Appliquer les critères à la veille" : "Enregistrer et activer la veille"} busyLabel="Mise à jour…" />
+      </details>
+      {message && <p role="status">{message}</p>}
+      <h3>Offres trouvées par la veille</h3>
+      {view.unread > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer les nouvelles offres comme vues</button>}
+      {view.unread === 0 && view.unreadRuns > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer l’activité comme vue</button>}
+      {!view.offers.length ? <p>La veille n’a encore enregistré aucune offre vérifiée.</p> : <div className={styles.gallery}>
+        {view.offers.map(({ offer, criteria: matched }, index) => {
+          const favorite = Object.hasOwn(workspace.favorites, favoriteKey("career", offer.id));
+          return <OpportunityCard key={offer.id} offer={offer} index={index + 1} favorite={favorite}
+            match={matchOpportunity(offer, matched, workspace.profile)} select={() => select(offer)}
+            toggle={() => { if (favorite) setFavorite("career", offer.id, false); else saveOpportunity(offer); }} />;
+        })}
+      </div>}
+      {view.offers.length > 0 && view.offers.length < view.offerCount && <button type="button" disabled={busy}
+        onClick={() => void mutate(async (signal) => {
+          const page = await watchApi<WatchView>(undefined, "?offset=" + Math.max(view.offers.length, offset), signal);
+          const offers = [...new Map([...view.offers, ...page.offers].map((item) => [item.offer.id, item])).values()];
+          setView({ ...page, offers });
+          setOffset(Math.max(view.offers.length, offset) + page.offers.length);
+        })}>Voir les offres précédentes</button>}
+      {view.runs.length > 0 && <details><summary>Activité récente de Cappy</summary>
+        <ul>{view.runs.map(({ at, found, added, notice, mode }) => <li key={at}>
+          {dateLabel(at)} · {mode === "scheduled" ? "Recherche automatique" : "Recherche manuelle"} · {found} offres vérifiées, {added} nouvelles
+          {notice && <p>{notice}</p>}
+        </li>)}</ul>
+      </details>}
+    </>}
+  </section>;
+}

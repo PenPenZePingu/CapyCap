@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { stopWatchFromChat, watchCommand } from "../../lib/career/watch-client";
 import { localMobilityAssistant, sampleQuestions } from "../../lib/mobility/assistant";
 import type { MobilityContext } from "../../lib/mobility/profile";
 import { CapyMascot } from "../capy-mascot";
@@ -31,9 +32,13 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
 
     let response: string;
     try {
-      response = await localMobilityAssistant.reply(trimmed, context);
-    } catch {
-      response = "La réponse n’a pas pu être affichée. Vous pouvez renvoyer votre question.";
+      const watch = watchCommand(trimmed);
+      response = watch === "stop" ? await stopWatchFromChat() :
+        watch === "setup" ? "Choisis tes critères ou ton profil dans l’onglet Veille Cappy, dans Stages et emplois." :
+        await localMobilityAssistant.reply(trimmed, context);
+    } catch (error) {
+      response = watchCommand(trimmed) === "stop" && error instanceof Error ? error.message :
+        "La réponse n’a pas pu être affichée. Vous pouvez renvoyer votre question.";
       setRetryQuestion(trimmed);
     } finally {
       setIsReplying(false);

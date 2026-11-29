@@ -6,6 +6,8 @@ import { isRecord, maxQuestionLength, maxReplyLength, readCitations, readQuestio
 import { getChatSnapshot, getServerChatSnapshot, readTurns, rememberTurn, subscribeToChat } from "../lib/cappy-chat/history";
 import { readNdjson } from "../lib/cappy-chat/ndjson";
 import { isChecklistProgressQuestion, summarizeProject } from "../lib/cappy-chat/project";
+import { stopWatchFromChat, watchCommand } from "../lib/career/watch-client";
+import { watchHref } from "../lib/career/watch-contract";
 import { getPlanSnapshot, readPlan } from "../lib/mobility/storage";
 import { sections } from "../lib/sections";
 import { AnimatedLink as Link } from "./animated-link";
@@ -38,6 +40,7 @@ function searchWords(value: string) {
 }
 
 function SectionPointers({ question, source }: { question: string; source: ReplySource }) {
+  if (watchCommand(question)) return <Link href={watchHref}>Ouvrir la veille stages et emplois</Link>;
   if (source === "project") return <Link href="/rubriques/mobilite#mobility-checklist-title">Ouvrir ma checklist</Link>;
 
   const questionWords = searchWords(question);
@@ -152,6 +155,15 @@ export function AssistantSearch() {
     sounds.play("sent");
 
     try {
+      const watch = watchCommand(question);
+      if (watch) {
+        const reply = watch === "stop" ? await stopWatchFromChat(request.signal) :
+          "Tu veux me donner des critères précis ou me laisser proposer une recherche à partir de ton profil ? Ouvre Veille Cappy pour choisir.";
+        setStorageWarning(!rememberTurn({ id: crypto.randomUUID(), question, reply, source: "project" }));
+        setPending(null);
+        sounds.play("reply");
+        return;
+      }
       const project = summarizeProject(readPlan(getPlanSnapshot()));
       const response = await fetch("/api/chat", {
         method: "POST",

@@ -1,5 +1,7 @@
 "use client";
 
+import { stopWatchFromChat, watchCommand } from "../../lib/career/watch-client";
+
 import { ArrowUpRight, House, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { readPreference, subscribeToPreferences, usePreference } from "../../lib/preferences";
@@ -266,6 +268,14 @@ export function HousingSearch() {
     const command = question.trim();
     if (!command) return;
     await run(async () => {
+      const watch = watchCommand(command);
+      if (watch) {
+        const reply = watch === "stop" ? await stopWatchFromChat() :
+          "Pour configurer une veille stages et emplois, ouvre l’onglet Veille Cappy dans Stages et emplois.";
+        setQuestion("");
+        setTurns((old) => [...old.slice(-7), { question: command, reply }]);
+        return;
+      }
       const current = readCriteria(criteria);
       if (!current) throw new Error("Corrige les critères invalides du formulaire avant d’utiliser le chat.");
       const intent = await api<Intent>({ action: "interpret", question: command, criteria: current });

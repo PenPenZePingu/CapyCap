@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Clock3, FileText, Search } from "lucide-react";
+import { ArrowUpRight, FileText, Search } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { careerApi } from "../../lib/career/client";
@@ -9,6 +9,7 @@ import { ongoingCareerStatuses, readCareerCriteria, type CareerCriteria, type Ca
 import { describeDeadline, dueGroup, extractDeadline, normalizeText } from "../../lib/career/dates";
 import { shortenLetter } from "../../lib/career/document";
 import { includesTerm, matchOpportunity } from "../../lib/career/matching";
+import { stopWatchFromChat, watchCommand } from "../../lib/career/watch-client";
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { favoriteKey, patchTask, saveDocument, saveOpportunity, saveTask, setFavorite,
   workspaceErrorEvent, type DocumentKind } from "../../lib/personal/workspace";
@@ -16,6 +17,7 @@ import { CapyMascot } from "../capy-mascot";
 import { PaintedAvatar } from "../botanical-artwork";
 import { Applications, type ApplicationView } from "./applications";
 import { Documents } from "./documents";
+import { CareerWatch } from "./career-watch";
 import { explanation, OpportunityCard } from "./opportunity-card";
 import { FilterFields, SearchFields } from "./search-fields";
 import styles from "./career.module.css";
@@ -43,7 +45,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   const [tabChoice, setTabChoice] = useState<{ tab: Tab; location: string } | null>(null);
   const tab = tabChoice?.location === locationKey ? tabChoice.tab : null;
   const setTab = (tab: Tab) => setTabChoice({ tab, location: locationKey });
-  const active = tab ?? (requested === "documents" ? "documents" : linkedApp ? "dossiers" : initial);
+  const active = tab ?? (requested === "documents" || requested === "veille" ? requested : linkedApp ? "dossiers" : initial);
   const [appId, setAppId] = useState<string | null>(null);
   const [applicationView, setApplicationView] = useState<ApplicationView>("all");
   const selectedId = appId ?? linkedApp;
@@ -51,6 +53,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   const [kind, setKind] = useState<DocumentKind>("cv");
   const [docId, setDocId] = useState("");
   const [profileText, setProfileText] = useState<string>();
+  const [watchText, setWatchText] = useState<string>();
   const [criteria, setCriteria] = useState<CareerCriteria>({});
   const [searched, setSearched] = useState<CareerCriteria>();
   const [result, setResult] = useState<CareerResults>();
@@ -118,8 +121,17 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   async function ask(event: FormEvent) {
     event.preventDefault();
     const command = question.trim();
-    if (!consent || !command) return;
+    const watch = watchCommand(command);
+    if (!command || (!watch && !consent)) return;
     await run(async () => {
+      if (watch) {
+        const reply = watch === "stop" ? await stopWatchFromChat() :
+          "Tu as des critères particuliers, ou tu préfères que je cherche à partir de ton profil ? Choisis dans l’onglet Veille Cappy.";
+        if (watch === "setup") { setWatchText(command); setTab("veille"); }
+        setQuestion("");
+        setTurns((items) => [...items.slice(-7), { question: command, text: reply }]);
+        return;
+      }
       const current = readCareerCriteria(criteria);
       if (!current) throw new Error("Vérifie les critères du formulaire.");
       const intent = await careerApi<CareerIntent>({ action: "interpret", question: command, criteria: current });
@@ -270,11 +282,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
       openDocument={openDocs} view={applicationView} setView={setApplicationView} />}
     {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={workspace.documents[docId]}
       kind={kind} selectApplication={(id) => { setAppId(id); setDocId(""); }} open={openDocs} profileText={profileText} />}
-    {active === "veille" && <section className={styles.watch}>
-      <div className={styles.waiting}><CapyMascot role="professionnel" size="lg" /><Clock3 size={35} aria-hidden="true" /></div>
-      <div><h2>Veille Cappy</h2><p>Bientôt, Cappy pourra surveiller les nouvelles offres correspondant à tes critères, même lorsque tu n’es pas connecté.</p>
-      <button type="button" disabled>VEILLE AUTOMATIQUE — À VENIR</button></div>
-    </section>}
+    {active === "veille" && <CareerWatch initialCriteria={criteria} initialText={watchText} select={setFocused} />}
     <section className={styles.chat} aria-labelledby="career-chat-title">
       <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="career-chat-title">Parle carrière avec Cappy</h2></div>
       {focused && <p>Offre sélectionnée · {focused.title}</p>}
@@ -288,7 +296,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
           placeholder="Trouve-moi des stages en analyse de données à Paris." /></label>
         <label className={styles.check}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
           J’autorise l’envoi de ce message à Groq pour interpréter ma demande.</label>
-        <button className={styles.primary} type="submit" disabled={!consent || !question.trim() || busy}><FileText size={16} aria-hidden="true" /> Envoyer à Cappy</button>
+        <button className={styles.primary} type="submit" disabled={(!consent && !watchCommand(question)) || !question.trim() || busy}><FileText size={16} aria-hidden="true" /> Envoyer à Cappy</button>
       </form>
     </section>
   </div>;
