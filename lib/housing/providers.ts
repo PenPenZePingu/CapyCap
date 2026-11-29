@@ -7,7 +7,7 @@ import { housingLeads, immojeuneDirectoryLinks, immojeuneReference, outsideArea,
 import { propertyPhotos, readImmojeuneListing } from "./immojeune";
 
 export class HousingError extends Error {
-  constructor(message: string, readonly status = 502, readonly upstreamStatus?: number) { super(message); }
+  constructor(message: string, readonly status = 502, readonly upstreamStatus?: number, readonly watchNotice?: string) { super(message); }
 }
 
 async function requestJson(url: string, provider: string, init: RequestInit) {
@@ -152,21 +152,36 @@ async function discoverDirectory(batch: IndexedCandidate[], criteria: Criteria, 
 
 const tavily: HousingProvider = {
   async search(criteria) {
-    const primary = process.env.TAVILY_API_KEY?.trim();
-    const legacy = process.env.TAVILY_API_CAPPYCAP?.trim();
-    const key = primary || legacy;
-    if (!key) throw new HousingError("La recherche nécessite TAVILY_API_KEY côté serveur.", 503);
-    let headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+    const names = ["TAVILY_API_KEY", "TAVILY_API_CAPPYCAP"] as const;
+    const checked = new Map<string, string>();
+    const diagnostics: string[] = [];
     const signal = AbortSignal.timeout(26_000);
-    let batch;
-    try {
-      batch = await discoverWithTavily(criteria, headers, signal);
-    } catch (error) {
-      // Retry only when the primary credential is invalid and a distinct
-      // credential for this same service is already configured.
-      if (!(error instanceof HousingError) || error.upstreamStatus !== 401 || !legacy || legacy === key) throw error;
-      headers = { ...headers, Authorization: "Bearer " + legacy };
-      batch = await discoverWithTavily(criteria, headers, signal);
+    let headers: HeadersInit | undefined;
+    let batch: IndexedCandidate[] | undefined;
+    let failure: HousingError | undefined;
+    for (const name of names) {
+      const key = process.env[name]?.trim();
+      if (!key) { diagnostics.push(name + " absente"); continue; }
+      const previous = checked.get(key);
+      if (previous) { diagnostics.push(name + " identique à " + previous); continue; }
+      checked.set(key, name);
+      if (!/^[A-Za-z0-9._~+/=-]+$/.test(key)) {
+        diagnostics.push(name + " mal formatée");
+        continue;
+      }
+      headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+      try {
+        batch = await discoverWithTavily(criteria, headers, signal);
+        break;
+      } catch (error) {
+        if (!(error instanceof HousingError) || ![401, 403].includes(error.upstreamStatus ?? 0)) throw error;
+        failure = error;
+        diagnostics.push(name + " refusée par Tavily (HTTP " + error.upstreamStatus + ")");
+      }
+    }
+    if (!headers || !batch) {
+      throw new HousingError(failure?.message ?? "Vérifie la clé TAVILY_API_KEY côté serveur.", 503, failure?.upstreamStatus,
+        diagnostics.join(" · ") + ". Dans Vercel → Environment Variables, vérifie la valeur Preview pour cette branche. Colle la clé Tavily seule, sans guillemets ni préfixe Bearer, puis redéploie.");
     }
     if (!batch.some(({ candidate }) => candidate.detailId)) {
       try {

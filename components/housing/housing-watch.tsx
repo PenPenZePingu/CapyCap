@@ -92,6 +92,7 @@ export function HousingWatch({ initial, favorite, compared, toggleFavorite, togg
       {!view.configured && <p>Le déclencheur automatique reste à configurer. Tu peux lancer une recherche manuelle.</p>}
       {view.configured && view.active && view.nextAt > 0 && <p>Prochaine recherche prévue le {new Date(view.nextAt).toLocaleString("fr-FR")}.</p>}
       {view.active && <button type="button" disabled={busy} onClick={() => void submit({ action: "run" })}>Chercher maintenant</button>}
+      {view.runs[0]?.notice && <p className={styles.note} role="status">{view.runs[0].notice}</p>}
       <details open={!view.active}>
         <summary>Critères de veille logement</summary>
         <form className={styles.stack} onSubmit={(event) => { event.preventDefault(); void submit({ action: "start", criteria }); }}>

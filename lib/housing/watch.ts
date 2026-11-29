@@ -2,7 +2,7 @@ import "server-only";
 import { CanvaError } from "../canva/server";
 import { createWatch } from "../career/watch";
 import { matchListing, readCriteria, type Criteria, type Listing } from "./contract";
-import { interpretHousing, searchHousingListings } from "./providers";
+import { HousingError, interpretHousing, searchHousingListings } from "./providers";
 
 export function housingWatchCriteria(input: unknown): Criteria {
   const criteria = readCriteria(input);
@@ -28,6 +28,11 @@ export async function housingWatchFromChat(text: string, initial: Criteria, sign
 }
 
 export const housingWatch = createWatch<Criteria, Listing>("housing-watch", async (criteria) => {
-  const result = await searchHousingListings(criteria);
-  return { offers: result.listings.filter((offer) => !matchListing(offer, criteria).rejected) };
+  try {
+    const result = await searchHousingListings(criteria);
+    return { offers: result.listings.filter((offer) => !matchListing(offer, criteria).rejected) };
+  } catch (error) {
+    if (error instanceof HousingError && error.watchNotice) return { offers: [], notice: error.watchNotice };
+    throw error;
+  }
 }, (offer) => offer.id ?? offer.url);
