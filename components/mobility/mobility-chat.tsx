@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
 import { localMobilityAssistant, sampleQuestions } from "../../lib/mobility/assistant";
 import type { MobilityContext } from "../../lib/mobility/profile";
-import { officialChecklistQuestion, sourceNames, type MobilityResearch } from "../../lib/mobility/research-contract";
+import { officialChecklistQuestion, officialContactsQuestion, sourceNames, type MobilityResearch } from "../../lib/mobility/research-contract";
 import { CapyMascot } from "../capy-mascot";
 import styles from "./mobility.module.css";
 
@@ -25,6 +25,22 @@ function Sources({ research }: { research: MobilityResearch }) {
         })}</ul>
       </section>;
     })}
+    {Boolean(research.contacts?.length) && <section className={styles.contacts}>
+      <h3>Contacts officiels</h3>
+      <ul>{research.contacts?.map(({ service, email, phone, address, source }) => {
+        const page = research.sources[source - 1];
+        return <li key={[source, service, email, phone].join(":")}>
+          <strong>{service}</strong>
+          <div className={styles.contactLinks}>
+            {email && <a href={"mailto:" + email}>{email}</a>}
+            {phone && (phone.startsWith("+") ?
+              <a href={"tel:+" + phone.replace(/\D/g, "")}>{phone}</a> : <span>Tél. {phone}</span>)}
+          </div>
+          {address && <div>{address}</div>}
+          {page && <a href={page.url} target="_blank" rel="noopener noreferrer">Page officielle · {sourceNames[page.kind]}</a>}
+        </li>;
+      })}</ul>
+    </section>}
     {research.notice && <p>{research.notice}</p>}
     {pages.length > 0 && <details className={styles.sources}>
       <summary>{research.sources.length ? "Pages officielles consultées" : "Pages officielles à ouvrir"} ({pages.length})</summary>
@@ -107,7 +123,7 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
         <span className={styles.chatAvatar}><CapyMascot role="voyageur" size="xs" /></span>
         <h2 id="mobility-chat-title">Capy · Assistant mobilité</h2>
       </div>
-      <p className={styles.description}>Cappy cherche les pages officielles et cite la source de chaque démarche. Pour une recherche, ta question et les informations utiles du dossier sont transmises à Tavily et Groq. Évite d’y inclure des identifiants ou des copies de documents.</p>
+      <p className={styles.description}>Cappy cherche les démarches et contacts officiels, avec leurs sources. Pour une recherche, ta question et les informations utiles du dossier sont transmises à Tavily et Groq. Évite d’y inclure des identifiants ou des copies de documents.</p>
 
       <div className={styles.chatLog} role="log" aria-label="Conversation mobilité" tabIndex={0} ref={history}>
         {messages.length === 0 && <p className={styles.emptyChat}>Prêt pour le départ ? Pose-moi une question sur ta mobilité.</p>}
@@ -128,6 +144,9 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
       <div className={styles.chatSuggestions}>
         {context && <button type="button" onClick={() => { void ask(officialChecklistQuestion); }} disabled={isReplying}>
           Vérifier les démarches et les pièces
+        </button>}
+        {context && <button type="button" onClick={() => { void ask(officialContactsQuestion); }} disabled={isReplying}>
+          Trouver les contacts officiels
         </button>}
         {sampleQuestions.map((sample) => (
           <button type="button" key={sample} onClick={() => { void ask(sample); }} disabled={isReplying}>

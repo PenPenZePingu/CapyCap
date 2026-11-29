@@ -402,3 +402,7 @@
 .researchReply ol { list-style: decimal; margin-block-start: .45rem; }
 .researchReply a { color: var(--plum-dark); text-decoration: underline; text-underline-offset: .15em; }
 .researchReply .sources { margin-top: .1rem; }
+.researchReply .contacts ul { list-style: none; padding: 0; }
+.contacts li { border: var(--capy-outline); border-radius: .75rem; background: var(--capy-cream); padding: .6rem .75rem; }
+.contactLinks { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.contacts li > a { display: inline-block; margin-top: .2rem; font-size: .85rem; }
