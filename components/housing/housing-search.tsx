@@ -1,6 +1,6 @@
 "use client";
 
-import { stopWatchFromChat, watchCommand } from "../../lib/career/watch-client";
+import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
 
 import { ArrowUpRight, House, LocateFixed, MapPin, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -15,6 +15,7 @@ import { CapyMascot } from "../capy-mascot";
 import { PaintedAvatar } from "../botanical-artwork";
 import { Choices, HousingField, SearchButton } from "./housing-fields";
 import { ListingCard, listingFacts } from "./listing-card";
+import { HousingWatch } from "./housing-watch";
 import styles from "./housing.module.css";
 
 const storageKey = housingKey;
@@ -140,6 +141,7 @@ export function HousingSearch() {
   const locationRequest = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
+  const watchChat = useRef<WatchChatState>({});
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [question, setQuestion] = useState("");
@@ -268,12 +270,11 @@ export function HousingSearch() {
     const command = question.trim();
     if (!command) return;
     await run(async () => {
-      const watch = watchCommand(command);
-      if (watch) {
-        const reply = watch === "stop" ? await stopWatchFromChat() :
-          "Pour configurer une veille stages et emplois, ouvre l’onglet Veille Cappy dans Stages et emplois.";
+      const watchReply = await answerWatchChat(command, watchChat.current, { kind: "housing",
+        housing: criteria.anchor === choices.anchor[0] ? {} : readCriteria(criteria) ?? {} });
+      if (watchReply) {
         setQuestion("");
-        setTurns((old) => [...old.slice(-7), { question: command, reply }]);
+        setTurns((old) => [...old.slice(-7), { question: command, reply: watchReply }]);
         return;
       }
       const current = readCriteria(criteria);
@@ -397,7 +398,13 @@ export function HousingSearch() {
   }
 
   const flexible = new Set(criteria.preferred?.split(",") ?? []);
+  function toggleComparison(item: Listing) {
+    if (compare.some((listing) => sameListing(listing, item))) setCompare((old) => old.filter((listing) => !sameListing(listing, item)));
+    else if (compare.length < 3) setCompare((old) => [...old, item]);
+    else setNotice("Retire une offre du comparatif pour en ajouter une autre.");
+  }
   return <div className={styles.workspace}>
+    <div className={styles.row}><a href="#housing-form-title">Recherche de logement</a><a href="#housing-watch">Veille logement</a></div>
     <div className={styles.messages} aria-live="polite">
       {notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}
       {retry && <button type="button" disabled={busy || locating}
@@ -484,6 +491,14 @@ export function HousingSearch() {
         </div>}
       </section>
     </div>
+    <HousingWatch initial={criteria.anchor === choices.anchor[0] ? {} : criteria}
+      favorite={(item) => stored.favorites.some(({ listing }) => sameListing(listing, item))}
+      compared={(item) => compare.some((listing) => sameListing(listing, item))}
+      toggleFavorite={(item) => {
+        const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
+        if (favorite) changeFavorite(favorite.listing.url, null);
+        else save([item]);
+      }} toggleCompare={toggleComparison} />
     {searched && <section className={styles.resultsPanel} aria-labelledby="housing-results-title" aria-busy={searching}>
       <div className={styles.resultsHeader}>
         <h2 id="housing-results-title">Résultats · {searched.city || searched.area}</h2>
@@ -526,11 +541,7 @@ export function HousingSearch() {
           return <ListingCard key={item.id ?? item.url} listing={item} position={index + 1} favorite={Boolean(favorite)} compared={compared}
             quality={quality} explanation={explain(match.checks)}
             onFavorite={() => favorite ? changeFavorite(favorite.listing.url, null) : save([item])}
-            onCompare={() => {
-              if (compared) setCompare((old) => old.filter((listing) => !sameListing(listing, item)));
-              else if (compare.length < 3) setCompare((old) => [...old, item]);
-              else setNotice("Retire une offre du comparatif pour en ajouter une autre.");
-            }} />;
+            onCompare={() => toggleComparison(item)} />;
         })}</div>
         {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>Voir plus</button>}
         <ListingMap listings={visible.map(({ item }) => item)} />

@@ -6,8 +6,8 @@ import { isRecord, maxQuestionLength, maxReplyLength, readCitations, readQuestio
 import { getChatSnapshot, getServerChatSnapshot, readTurns, rememberTurn, subscribeToChat } from "../lib/cappy-chat/history";
 import { readNdjson } from "../lib/cappy-chat/ndjson";
 import { isChecklistProgressQuestion, summarizeProject } from "../lib/cappy-chat/project";
-import { stopWatchFromChat, watchCommand } from "../lib/career/watch-client";
-import { watchHref } from "../lib/career/watch-contract";
+import { answerWatchChat, watchCommand, watchKind, type WatchChatState } from "../lib/career/watch-client";
+import { housingWatchHref, watchHref } from "../lib/career/watch-contract";
 import { getPlanSnapshot, readPlan } from "../lib/mobility/storage";
 import { sections } from "../lib/sections";
 import { AnimatedLink as Link } from "./animated-link";
@@ -39,8 +39,16 @@ function searchWords(value: string) {
     .map((word) => word.length > 3 ? word.replace(/[sx]$/, "") : word);
 }
 
-function SectionPointers({ question, source }: { question: string; source: ReplySource }) {
-  if (watchCommand(question)) return <Link href={watchHref}>Ouvrir la veille stages et emplois</Link>;
+function SectionPointers({ question, source, reply = "" }: { question: string; source: ReplySource; reply?: string }) {
+  if (/^Veille (?:logement|stages et emplois) (?:activée|désactivée)/.test(reply)) {
+    return reply.startsWith("Veille logement") ? <Link href={housingWatchHref}>Voir la veille logement</Link> :
+      <Link href={watchHref}>Voir la veille stages et emplois</Link>;
+  }
+  if (watchCommand(question)) {
+    const kind = watchKind(question);
+    if (kind) return <Link href={kind === "housing" ? housingWatchHref : watchHref}>Voir la veille</Link>;
+    return null;
+  }
   if (source === "project") return <Link href="/rubriques/mobilite#mobility-checklist-title">Ouvrir ma checklist</Link>;
 
   const questionWords = searchWords(question);
@@ -115,6 +123,7 @@ export function AssistantSearch() {
   const composer = useRef<HTMLInputElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const inflight = useRef<AbortController | null>(null);
+  const watchChat = useRef<WatchChatState>({});
   const followLatest = useRef(true);
   const lastFeedTop = useRef(0);
   const busy = pending !== null && !pending.error;
@@ -155,11 +164,9 @@ export function AssistantSearch() {
     sounds.play("sent");
 
     try {
-      const watch = watchCommand(question);
-      if (watch) {
-        const reply = watch === "stop" ? await stopWatchFromChat(request.signal) :
-          "Tu veux me donner des critères précis ou me laisser proposer une recherche à partir de ton profil ? Ouvre Veille Cappy pour choisir.";
-        setStorageWarning(!rememberTurn({ id: crypto.randomUUID(), question, reply, source: "project" }));
+      const watchReply = await answerWatchChat(question, watchChat.current, { signal: request.signal });
+      if (watchReply) {
+        setStorageWarning(!rememberTurn({ id: crypto.randomUUID(), question, reply: watchReply, source: "project" }));
         setPending(null);
         sounds.play("reply");
         return;
@@ -264,7 +271,7 @@ export function AssistantSearch() {
           <div className="contents" key={id}>
             <p className="student-message"><span className="sr-only">Toi. </span>{question}</p>
             <Reply text={reply} source={source} citations={citations} />
-            <div className="conversation-pointers"><SectionPointers question={question} source={source} /></div>
+            <div className="conversation-pointers"><SectionPointers question={question} source={source} reply={reply} /></div>
           </div>
         ))}
         {pending && (

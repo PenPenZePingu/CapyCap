@@ -2,13 +2,34 @@
 
 import { useEffect, useState } from "react";
 import { watchApi, watchEvent, WatchRequestError } from "../../lib/career/watch-client";
-import { watchHref, type WatchView } from "../../lib/career/watch-contract";
+import { housingWatchHref, watchHref, type WatchView } from "../../lib/career/watch-contract";
+import type { Criteria, Listing } from "../../lib/housing/contract";
 import { PaintedAvatar } from "../botanical-artwork";
 import { SettingsButton } from "../settings-panel";
 import styles from "./career.module.css";
 
+function Recap({ view, kind }: { view: WatchView | WatchView<Criteria, Listing>; kind: "career" | "housing" }) {
+  if (!view.active && !view.runs.length && !view.offerCount) return null;
+  const latest = view.runs[0];
+  const unit = kind === "housing" ? "annonce" : "offre";
+  return <div className={styles.tile}>
+    <h3>{kind === "housing" ? "Logement" : "Stages et emplois"}</h3>
+    {view.unreadRuns > 0 ? <p>J’ai lancé {view.unreadRuns} recherche{view.unreadRuns > 1 ? "s" : ""} depuis ta dernière lecture et ajouté {view.unread} {unit}{view.unread > 1 ? "s" : ""}.</p> :
+      <p>{view.active ? "Ta veille est active." : "Ta veille est en pause."} {view.offerCount > 0 && `${view.offerCount} ${unit}(s) restent consultables.`}</p>}
+    {view.offers.some(({ discovered }) => discovered > view.seen) &&
+      <ul>{view.offers.filter(({ discovered }) => discovered > view.seen).map(({ offer }) => <li key={offer.id ?? offer.url}>
+        {offer.title}{"employer" in offer ? " · " + offer.employer : offer.location ? " · " + offer.location : ""}
+      </li>)}</ul>}
+    {latest?.notice && <p>{latest.notice}</p>}
+    <a className={styles.action} href={kind === "housing" ? housingWatchHref : watchHref}>
+      {kind === "housing" ? "Voir les annonces logement" : "Voir les offres et l’activité"}
+    </a>
+  </div>;
+}
+
 export function WatchSummary() {
   const [view, setView] = useState<WatchView>();
+  const [housing, setHousing] = useState<WatchView<Criteria, Listing>>();
   const [locked, setLocked] = useState(false);
   useEffect(() => {
     let current: AbortController | undefined;
@@ -17,16 +38,16 @@ export function WatchSummary() {
       current?.abort();
       const controller = new AbortController();
       current = controller;
-      void watchApi<WatchView>(undefined, "?summary=1", controller.signal)
-        .then((result) => {
-          if (!controller.signal.aborted) { setView(result); setLocked(false); }
-        })
-        .catch((error) => {
-          if (!controller.signal.aborted) {
-            setView(undefined);
-            setLocked(error instanceof WatchRequestError && error.status === 401);
-          }
-        });
+      void Promise.allSettled([
+        watchApi<WatchView>(undefined, "?summary=1", controller.signal),
+        watchApi<WatchView<Criteria, Listing>>(undefined, "?summary=1", controller.signal, "housing"),
+      ]).then(([careerResult, housingResult]) => {
+        if (controller.signal.aborted) return;
+        setView(careerResult.status === "fulfilled" ? careerResult.value : undefined);
+        setHousing(housingResult.status === "fulfilled" ? housingResult.value : undefined);
+        setLocked([careerResult, housingResult].some((result) => result.status === "rejected" &&
+          result.reason instanceof WatchRequestError && result.reason.status === 401));
+      });
     }
     refresh();
     window.addEventListener("pageshow", refresh);
@@ -41,22 +62,19 @@ export function WatchSummary() {
   }, []);
   if (locked) return <section className={styles.root} aria-labelledby="home-watch-title">
     <div className={styles.panel}>
-      <h2 id="home-watch-title">Ta veille avec Cappy</h2>
+      <h2 id="home-watch-title">Tes veilles avec Cappy</h2>
       <p>Ouvre ta session propriétaire dans Paramètres → Applications connectées → Canva pour consulter ton récapitulatif privé.</p>
       <SettingsButton label="Ouvrir les paramètres" />
     </div>
   </section>;
-  if (!view || (!view.active && !view.runs.length && !view.offerCount)) return null;
-  const latest = view.runs[0];
+  if (![view, housing].some((item) => item && (item.active || item.runs.length || item.offerCount))) return null;
   return <section className={styles.root} aria-labelledby="home-watch-title">
     <div className={styles.panel}>
-      <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="home-watch-title">Ta veille avec Cappy</h2></div>
-      {view.unreadRuns > 0 ? <p>J’ai lancé {view.unreadRuns} recherche{view.unreadRuns > 1 ? "s" : ""} depuis ta dernière lecture et ajouté {view.unread} offre{view.unread > 1 ? "s" : ""}.</p> :
-        <p>{view.active ? "Ta veille est active." : "Ta veille est en pause."} {view.offerCount > 0 && `${view.offerCount} offres restent consultables.`}</p>}
-      {view.offers.some(({ discovered }) => discovered > view.seen) &&
-        <ul>{view.offers.filter(({ discovered }) => discovered > view.seen).map(({ offer }) => <li key={offer.id}>{offer.title} · {offer.employer}</li>)}</ul>}
-      {latest?.notice && <p>{latest.notice}</p>}
-      <a className={styles.action} href={watchHref}>Voir les offres et l’activité</a>
+      <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="home-watch-title">Tes veilles avec Cappy</h2></div>
+      <div className={styles.grid}>
+        {view && <Recap view={view} kind="career" />}
+        {housing && <Recap view={housing} kind="housing" />}
+      </div>
     </div>
   </section>;
 }

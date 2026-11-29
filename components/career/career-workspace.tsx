@@ -9,7 +9,7 @@ import { ongoingCareerStatuses, readCareerCriteria, type CareerCriteria, type Ca
 import { describeDeadline, dueGroup, extractDeadline, normalizeText } from "../../lib/career/dates";
 import { shortenLetter } from "../../lib/career/document";
 import { includesTerm, matchOpportunity } from "../../lib/career/matching";
-import { stopWatchFromChat, watchCommand } from "../../lib/career/watch-client";
+import { answerWatchChat, watchCommand, type WatchChatState } from "../../lib/career/watch-client";
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { favoriteKey, patchTask, saveDocument, saveOpportunity, saveTask, setFavorite,
   workspaceErrorEvent, type DocumentKind } from "../../lib/personal/workspace";
@@ -53,7 +53,8 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   const [kind, setKind] = useState<DocumentKind>("cv");
   const [docId, setDocId] = useState("");
   const [profileText, setProfileText] = useState<string>();
-  const [watchText, setWatchText] = useState<string>();
+  const watchChat = useRef<WatchChatState>({});
+  const [awaitingWatch, setAwaitingWatch] = useState(false);
   const [criteria, setCriteria] = useState<CareerCriteria>({});
   const [searched, setSearched] = useState<CareerCriteria>();
   const [result, setResult] = useState<CareerResults>();
@@ -121,15 +122,13 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   async function ask(event: FormEvent) {
     event.preventDefault();
     const command = question.trim();
-    const watch = watchCommand(command);
-    if (!command || (!watch && !consent)) return;
+    if (!command || (!watchCommand(command) && !awaitingWatch && !consent)) return;
     await run(async () => {
-      if (watch) {
-        const reply = watch === "stop" ? await stopWatchFromChat() :
-          "Tu as des critères particuliers, ou tu préfères que je cherche à partir de ton profil ? Choisis dans l’onglet Veille Cappy.";
-        if (watch === "setup") { setWatchText(command); setTab("veille"); }
+      const watchReply = await answerWatchChat(command, watchChat.current, { kind: "career", career: criteria });
+      setAwaitingWatch(Boolean(watchChat.current.pending));
+      if (watchReply) {
         setQuestion("");
-        setTurns((items) => [...items.slice(-7), { question: command, text: reply }]);
+        setTurns((items) => [...items.slice(-7), { question: command, text: watchReply }]);
         return;
       }
       const current = readCareerCriteria(criteria);
@@ -282,7 +281,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
       openDocument={openDocs} view={applicationView} setView={setApplicationView} />}
     {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={workspace.documents[docId]}
       kind={kind} selectApplication={(id) => { setAppId(id); setDocId(""); }} open={openDocs} profileText={profileText} />}
-    {active === "veille" && <CareerWatch initialCriteria={criteria} initialText={watchText} select={setFocused} />}
+    {active === "veille" && <CareerWatch initialCriteria={criteria} select={setFocused} />}
     <section className={styles.chat} aria-labelledby="career-chat-title">
       <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="career-chat-title">Parle carrière avec Cappy</h2></div>
       {focused && <p>Offre sélectionnée · {focused.title}</p>}
@@ -296,7 +295,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
           placeholder="Trouve-moi des stages en analyse de données à Paris." /></label>
         <label className={styles.check}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
           J’autorise l’envoi de ce message à Groq pour interpréter ma demande.</label>
-        <button className={styles.primary} type="submit" disabled={(!consent && !watchCommand(question)) || !question.trim() || busy}><FileText size={16} aria-hidden="true" /> Envoyer à Cappy</button>
+        <button className={styles.primary} type="submit" disabled={(!consent && !awaitingWatch && !watchCommand(question)) || !question.trim() || busy}><FileText size={16} aria-hidden="true" /> Envoyer à Cappy</button>
       </form>
     </section>
   </div>;

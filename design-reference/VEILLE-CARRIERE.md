@@ -1,5 +1,7 @@
 # Veille stages et emplois en Preview
 
+Le même déclencheur lance maintenant aussi la veille Logement. Les deux veilles restent indépendantes et ont chacune leurs critères, leur fréquence, leur historique et leur récapitulatif à l’accueil.
+
 La veille est réservée au pilote propriétaire sur `feature/cappycap-visual-redesign`. Elle est inactive par défaut. Les autorisations, critères et offres sont stockés côté serveur et chiffrés avec le stockage Redis existant. Cappy utilise la recherche carrière existante et ne conserve que ses offres vérifiées. La lecture du profil ou d’un CV nécessite un consentement ponctuel. Les recherches suivantes utilisent les critères relus et enregistrés.
 
 ## Paramétrer le déclencheur
@@ -19,3 +21,5 @@ Si le planning est créé par l’API QStash, utiliser les en-têtes `Upstash-Fo
 ## Vérifier
 
 Dans **Stages et emplois → Veille Cappy**, ouvrir une session propriétaire, choisir les critères, puis activer la veille. L’onglet affiche les recherches manuelles et automatiques séparément. Le récapitulatif de l’accueil reflète les nouvelles offres et l’activité depuis la dernière lecture. La case de veille et la commande « Désactive la veille » arrêtent les prochaines recherches. Les offres restent consultables après l’arrêt, et une recherche déjà partie ne peut plus ajouter de résultats après la désactivation.
+
+Dans le chat, « Lance une veille logement pour un studio à Lyon, 650 € maximum, toutes les 30 minutes » et « Lance une veille de stages en analyse de données à Paris toutes les heures » démarrent une veille après validation des critères et lancent une première recherche. Si la ville ou un critère nécessaire manque, répondre directement à Cappy. Dans la rubrique Logement, **Veille logement** permet de retrouver les annonces ou de décocher la veille. La veille Logement utilise une ville ou une zone publique, sans position GPS ni adresse personnelle.

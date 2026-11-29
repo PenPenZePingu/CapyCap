@@ -3,6 +3,7 @@ import { CanvaError, failure, getConfig, json, requestObject, requireSession, sa
 import { CareerError } from "../../../../lib/career/opportunities";
 import { markWatchSeen, proposeWatchCriteria, runWatch, setWatchFrequency, startWatch, stopWatch, watchCriteria, watchPreview, watchView } from "../../../../lib/career/watch";
 import { isWatchFrequency } from "../../../../lib/career/watch-contract";
+import { readCareerCriteria } from "../../../../lib/career/contract";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -31,7 +32,15 @@ export async function POST(request: NextRequest) {
         throw new CanvaError(400, "Décris ta recherche ou choisis une source professionnelle.");
       return json({ criteria: await proposeWatchCriteria(body.text, body.mode === "profile" ? body.evidence : "", body.mode, request.signal) });
     }
-    if (body.action === "start" && (body.mode === "profile" || body.mode === "criteria")) await startWatch(config, watchCriteria(body.criteria), body.mode);
+    if (body.action === "chat-start" && typeof body.text === "string" && body.text.trim() && body.text.length <= 1500 &&
+        (body.mode === "profile" || body.mode === "criteria")) {
+      if (body.frequency !== undefined && !isWatchFrequency(body.frequency)) throw new CanvaError(400, "Choisis une fréquence proposée.");
+      const evidence = body.mode === "profile" && typeof body.evidence === "string" ? body.evidence.slice(0, 6500) : "";
+      const initial = readCareerCriteria(body.criteria) ?? {};
+      const proposed = await proposeWatchCriteria(body.text, evidence, body.mode, request.signal, initial);
+      await startWatch(config, proposed, body.mode, body.frequency);
+    }
+    else if (body.action === "start" && (body.mode === "profile" || body.mode === "criteria")) await startWatch(config, watchCriteria(body.criteria), body.mode);
     else if (body.action === "stop") await stopWatch(config);
     else if (body.action === "frequency") {
       if (!isWatchFrequency(body.frequency)) throw new CanvaError(400, "Choisis une fréquence proposée dans l’onglet Veille.");
