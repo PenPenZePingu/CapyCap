@@ -42,6 +42,7 @@ export function MobilityChecklist({ context, completedIds, onCheck, headingRef, 
           <p className={styles.notice}>
             Confirmez les formalités auprès de l’autorité de destination, les aides auprès de chaque financeur et les documents auprès de l’organisme d’accueil.
           </p>
+          <a className="sticker-button mt-3" href="#mobilite-discussion">Consulter les démarches officielles avec Cappy</a>
           {sources.length > 0 && (
             <details className={styles.sources}>
               <summary>Ressources officielles à consulter</summary>
