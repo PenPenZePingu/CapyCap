@@ -394,3 +394,11 @@
   background: var(--lime);
   padding: 10px;
 }
+
+.researchReply { display: grid; gap: .65rem; overflow-wrap: anywhere; }
+.researchReply h3 { font-weight: 800; margin-bottom: .3rem; }
+.researchReply :is(ul, ol) { display: grid; gap: .4rem; padding-inline-start: 1.15rem; }
+.researchReply ul { list-style: disc; }
+.researchReply ol { list-style: decimal; margin-block-start: .45rem; }
+.researchReply a { color: var(--plum-dark); text-decoration: underline; text-underline-offset: .15em; }
+.researchReply .sources { margin-top: .1rem; }
