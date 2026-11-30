@@ -12,7 +12,8 @@ export function isWatchFrequency(value: unknown): value is WatchFrequency {
 export function watchFrequencyLabel(minutes: WatchFrequency) {
   return minutes < 60 ? `${minutes} min` : `${minutes / 60} h`;
 }
-export type WatchKind = "career" | "housing";
+export const watchKinds = ["career", "housing", "events"] as const;
+export type WatchKind = typeof watchKinds[number];
 export const housingWatchHref = "/rubriques/logement#housing-watch";
 export const watchHref = "/rubriques/emploi?onglet=veille#career-watch";
 export type WatchOffer<C = CareerCriteria, O = Opportunity> = { offer: O; discovered: number; criteria: C };

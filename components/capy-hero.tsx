@@ -18,6 +18,7 @@ type CapyHeroProps = {
   accessibleTitle?: string;
   role?: CapyRole;
   mood?: CapyMood;
+  showCharacter?: boolean;
   ornament?: ReactNode;
   sceneAction?: ReactNode;
   portals?: ReactNode;
@@ -25,7 +26,7 @@ type CapyHeroProps = {
 };
 
 export function CapyHero({
-  page, scene, accent, id, first, second, kicker, description, accessibleTitle, role, mood, ornament, sceneAction, portals, children,
+  page, scene, accent, id, first, second, kicker, description, accessibleTitle, role, mood, showCharacter = true, ornament, sceneAction, portals, children,
 }: CapyHeroProps) {
   const illustrated = Object.hasOwn(botanicalArtwork, scene);
   return (
@@ -38,7 +39,7 @@ export function CapyHero({
         <PaintedNavigation scene={scene} />
       </div>
       <div className="hero-scene">
-        {!illustrated && <div className="hero-character" aria-hidden="true">
+        {showCharacter && !illustrated && <div className="hero-character" aria-hidden="true">
           {page === "module" ? <RubricCappy scene={scene} hero /> : <CapyMascot role={role} mood={mood} size="hero" eager />}
         </div>}
         {sceneAction}
