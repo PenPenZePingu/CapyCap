@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { describeDeadline } from "../lib/career/dates";
+import { eventAnchor, eventDate, eventsPath } from "../lib/events/contract";
+import { useStudentSupport } from "../lib/student-support/store";
 import { httpsUrl } from "../lib/career/contract";
 import { downloadBlob, loadPdf } from "../lib/personal/pdf";
 import { useWorkspace } from "../lib/personal/use-workspace";
@@ -62,6 +65,9 @@ export function SettingsDocuments({ close }: { close: () => void }) {
 
 export function SettingsFavorites({ close }: { close: () => void }) {
   const state = useWorkspace();
+  const { events } = useStudentSupport();
+  const favoriteEvents = Object.values(events).filter(({ favorite }) => favorite)
+    .sort((a, b) => a.listing.start.localeCompare(b.listing.start));
   const entries = Object.values(state.favorites).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""));
   const homes = entries.flatMap(({ kind, id }) => kind === "housing" && state.homes[id] ? [state.homes[id]] : []);
   const jobs = entries.flatMap(({ kind, id }) => kind === "career" && state.applications[id] ? [state.applications[id]] : []);
@@ -74,7 +80,7 @@ export function SettingsFavorites({ close }: { close: () => void }) {
   }
   return <>
     <p className="settings-lead">Tes favoris et les documents associés aux offres enregistrées.</p>
-    {!homes.length && !jobs.length && !tasks.length && <p>Aucun favori enregistré.</p>}
+    {!homes.length && !jobs.length && !tasks.length && !favoriteEvents.length && <p>Aucun favori enregistré.</p>}
     {homes.length > 0 && <><h3>Logements</h3><div className="settings-card">
       {homes.map(({ listing, status }) => {
         const source = httpsUrl(listing.url)?.href;
@@ -102,6 +108,16 @@ export function SettingsFavorites({ close }: { close: () => void }) {
           </ul>}
         </article>;
       })}
+    </div></>}
+    {favoriteEvents.length > 0 && <><h3>Événements</h3><div className="settings-card">
+      {favoriteEvents.map(({ listing, attending }) => <article className="settings-row settings-library-row" key={listing.id}>
+        <div><strong>{listing.title}</strong><small>{listing.city} · {eventDate(listing.start)}{attending && " · J’y vais"}</small>
+          {listing.deadline && <small>Inscription jusqu’au {describeDeadline(listing.deadline)}</small>}</div>
+        <div className="settings-library-actions">
+          <a href={eventsPath + "#" + eventAnchor(listing.id)} onClick={close}>Voir le favori</a>
+          <a href={listing.url} target="_blank" rel="noopener noreferrer">Ouvrir la source</a>
+        </div>
+      </article>)}
     </div></>}
     {tasks.length > 0 && <><h3>Tâches</h3><div className="settings-card">
       {tasks.map((task) => <article className="settings-row settings-library-row" key={task.id}>

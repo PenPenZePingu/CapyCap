@@ -1,9 +1,10 @@
+import type { EventCriteria } from "../events/contract";
 import type { Criteria } from "../housing/contract";
 import { getWorkspace } from "../personal/workspace";
 import type { CareerCriteria } from "./contract";
 import { normalizeText } from "./dates";
 import { confirmedFacts } from "./document";
-import { isWatchFrequency, watchFrequencyLabel, type WatchFrequency, type WatchKind, type WatchView } from "./watch-contract";
+import { isWatchFrequency, watchFrequencyLabel, watchKinds, type WatchFrequency, type WatchKind, type WatchView } from "./watch-contract";
 
 export const watchEvent = "capycap:career-watch-changed";
 
@@ -28,7 +29,9 @@ export function watchKind(question: string): WatchKind | undefined {
   const text = normalizeText(question);
   const housing = /\b(?:logements?|immobili\w+|locations?|studios?|colocations?|appartements?|loyers?)\b/.test(text);
   const career = /\b(?:stages?|emplois?|jobs?|alternances?|candidatures?|postes?|professionnelle?|carriere|cv)\b/.test(text);
-  if (housing !== career) return housing ? "housing" : "career";
+  const events = /\b(?:evenements?|concerts?|expositions?|festivals?|spectacles?|sorties?|salons?)\b/.test(text);
+  if (events && !housing) return "events";
+  if (housing !== career && !events) return housing ? "housing" : "career";
 }
 
 export function watchCommand(question: string) {
@@ -38,13 +41,13 @@ export function watchCommand(question: string) {
   if (/\bsans\s+(?:activer|lancer|demarrer)\b|\b(?:j ai|tu as|on a)\s+(?:lance|active|arrete|desactive)\b/.test(text)) return;
   const watch = /\bveilles?\b|\ben (?:continu|arriere.plan)\b/.test(text) || Boolean(watchKind(text) && /\bsurveille[rz]?\b/.test(text));
   if (watch && /\b(?:desactive[rz]?|arrete[rz]?|suspends?|suspendre|stoppe[rz]?|coupe[rz]?|pause|disable|turn off)\b/.test(text) ||
-      /\b(?:arrete|stoppe)\s+de\s+chercher\s+(?:des?|les|un)\s+(?:stages?|emplois?|logements?|studios?|appartements?)\b/.test(text)) return "stop";
+      /\b(?:arrete|stoppe)\s+de\s+chercher\s+(?:des?|les|un)\s+(?:stages?|emplois?|logements?|studios?|appartements?|evenements?|concerts?|sorties?)\b/.test(text)) return "stop";
   if (watch && /\b(?:active[rz]?|lance[rz]?|demarre[rz]?|configure[rz]?|programm\w*|cherche[rz]?|surveille[rz]?|enable|start|fais|faire|cree[rz]?|mets?|veux|voudrais|souhaite)\b/.test(text)) return "setup";
 }
 
 export type WatchChatState = { pending?: { kind?: WatchKind; text: string; command: "setup" | "stop" } };
-type Context = { kind?: WatchKind; housing?: Criteria; career?: CareerCriteria; signal?: AbortSignal };
-const names = { career: "stages et emplois", housing: "logement" };
+type Context = { kind?: WatchKind; housing?: Criteria; career?: CareerCriteria; events?: Partial<EventCriteria>; signal?: AbortSignal };
+const names = { career: "stages et emplois", housing: "logement", events: "événements" };
 
 function requestedFrequency(text: string): WatchFrequency | null | undefined {
   const normalized = normalizeText(text);
@@ -75,12 +78,13 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
   let kind = watchKind(question) ?? pending?.kind ?? watchKind(text) ?? context.kind;
   if (command === "stop") {
     if (/\b(?:toutes? (?:les|mes) veilles|les deux veilles)\b/.test(normalizeText(question))) {
-      await Promise.all([stop("career", context.signal), stop("housing", context.signal)]);
+      const kinds = /les deux veilles/.test(normalizeText(question)) ? ["career", "housing"] as const : watchKinds;
+      await Promise.all(kinds.map((candidate) => stop(candidate, context.signal)));
       state.pending = undefined;
-      return "Les deux veilles sont désactivées. Les annonces déjà trouvées restent consultables.";
+      return "Les veilles demandées sont désactivées. Les résultats restent consultables.";
     }
     if (!kind && !pending) {
-      const statuses = await Promise.all((["career", "housing"] as const).map(async (candidate) =>
+      const statuses = await Promise.all(watchKinds.map(async (candidate) =>
         (await watchApi<WatchView>(undefined, "?summary=1", context.signal, candidate)).active ? candidate : undefined));
       const active = statuses.filter(Boolean);
       if (!active.length) return "Tes veilles sont déjà arrêtées. Les annonces restent consultables.";
@@ -94,8 +98,8 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
   }
   if (!kind) {
     state.pending = { text, command };
-    return command === "stop" ? "Quelle veille veux-tu arrêter, logement ou stages et emplois ?" :
-      "Tu veux une veille logement ou une veille stages et emplois ?";
+    return command === "stop" ? "Quelle veille veux-tu arrêter, logement, stages et emplois ou événements ?" :
+      "Tu veux une veille logement, stages et emplois ou événements ?";
   }
   const statedFrequency = requestedFrequency(question);
   const frequency = statedFrequency === undefined ? requestedFrequency(text) : statedFrequency;
@@ -129,7 +133,7 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
     if (result.outcome === "done") {
       const added = result.runs[0]?.added ?? 0;
       firstSearch = result.runs[0]?.notice ? " " + result.runs[0].notice :
-        kind === "housing" ? ` Première recherche terminée, ${added} résultat${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""}.` :
+        kind !== "career" ? ` Première recherche terminée, ${added} résultat${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""}.` :
           ` Première recherche terminée, ${added} nouvelle${added > 1 ? "s" : ""} annonce${added > 1 ? "s" : ""}.`;
     }
     window.dispatchEvent(new Event(watchEvent));

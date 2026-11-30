@@ -29,7 +29,7 @@ export function cleanText(input: unknown, length: number) {
     .replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/gu, " ").trim().slice(0, length) : "";
 }
 
-async function tavily(endpoint: "search" | "extract", payload: object, signal: AbortSignal) {
+export async function tavily(endpoint: "search" | "extract", payload: object, signal: AbortSignal) {
   const keys = [...new Set([process.env.TAVILY_API_KEY?.trim(), process.env.TAVILY_API_CAPPYCAP?.trim()].filter(Boolean))];
   if (!keys.length) throw new SupportError("La recherche Web n’est pas configurée sur ce serveur.", 503);
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(8500)]);

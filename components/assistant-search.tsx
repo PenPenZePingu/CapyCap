@@ -7,6 +7,8 @@ import { getChatSnapshot, getServerChatSnapshot, readTurns, rememberTurn, subscr
 import { readNdjson } from "../lib/cappy-chat/ndjson";
 import { isChecklistProgressQuestion, summarizeProject } from "../lib/cappy-chat/project";
 import { answerWatchChat, watchCommand, watchKind, type WatchChatState } from "../lib/career/watch-client";
+import { eventsWatchHref, type EventCriteria } from "../lib/events/contract";
+import { EventRequestError, eventCriteriaFromChat, eventResultsHref, eventSearchQuestion, eventSearchReply, searchEventList } from "../lib/events/client";
 import { housingWatchHref, watchHref } from "../lib/career/watch-contract";
 import { getPlanSnapshot, readPlan } from "../lib/mobility/storage";
 import { sections } from "../lib/sections";
@@ -17,7 +19,7 @@ import { CappySummary, useHomeCappyPanel } from "./home-cappy";
 import { useChatSounds } from "./use-chat-sounds";
 
 const suggestions = [
-  "Trouver un logement", "Chercher un stage", "Découvrir les aides", "Où en suis-je de ma checklist ?",
+  "Trouver un logement", "Chercher un stage", "Découvrir les aides", "Trouver des événements", "Où en suis-je de ma checklist ?",
 ];
 
 type PendingReply = {
@@ -40,13 +42,15 @@ function searchWords(value: string) {
 }
 
 function SectionPointers({ question, source, reply = "" }: { question: string; source: ReplySource; reply?: string }) {
+  if (reply.startsWith("Recherche d’événements")) return <Link href={eventResultsHref}>Voir les événements</Link>;
+  if (/^Veille événements (?:activée|désactivée)/.test(reply)) return <Link href={eventsWatchHref}>Voir la veille événements</Link>;
   if (/^Veille (?:logement|stages et emplois) (?:activée|désactivée)/.test(reply)) {
     return reply.startsWith("Veille logement") ? <Link href={housingWatchHref}>Voir la veille logement</Link> :
       <Link href={watchHref}>Voir la veille stages et emplois</Link>;
   }
   if (watchCommand(question)) {
     const kind = watchKind(question);
-    if (kind) return <Link href={kind === "housing" ? housingWatchHref : watchHref}>Voir la veille</Link>;
+    if (kind) return <Link href={kind === "housing" ? housingWatchHref : kind === "events" ? eventsWatchHref : watchHref}>Voir la veille</Link>;
     return null;
   }
   if (source === "project") return <Link href="/rubriques/mobilite#mobility-checklist-title">Ouvrir ma checklist</Link>;
@@ -124,6 +128,8 @@ export function AssistantSearch() {
   const feed = useRef<HTMLDivElement>(null);
   const inflight = useRef<AbortController | null>(null);
   const watchChat = useRef<WatchChatState>({});
+  const eventCriteria = useRef<EventCriteria | undefined>(undefined);
+  const pendingEventQuestion = useRef("");
   const followLatest = useRef(true);
   const lastFeedTop = useRef(0);
   const busy = pending !== null && !pending.error;
@@ -167,6 +173,29 @@ export function AssistantSearch() {
       const watchReply = await answerWatchChat(question, watchChat.current, { signal: request.signal });
       if (watchReply) {
         setStorageWarning(!rememberTurn({ id: crypto.randomUUID(), question, reply: watchReply, source: "project" }));
+        setPending(null);
+        sounds.play("reply");
+        return;
+      }
+      if (eventSearchQuestion(question) || pendingEventQuestion.current) {
+        const prompted = [pendingEventQuestion.current, question].filter(Boolean).join(". ").slice(-1500);
+        let reply: string;
+        try {
+          if (/^(?:annule|laisse tomber|non merci)[.!\s]*$/i.test(question.trim())) {
+            pendingEventQuestion.current = "";
+            reply = "D’accord, j’arrête cette recherche d’événements.";
+          } else {
+            pendingEventQuestion.current = "";
+            eventCriteria.current = await eventCriteriaFromChat(prompted, eventCriteria.current, request.signal);
+            reply = eventSearchReply(await searchEventList(eventCriteria.current, request.signal));
+          }
+        } catch (error) {
+          if (!request.signal.aborted && error instanceof EventRequestError && error.status === 400) {
+            pendingEventQuestion.current = prompted;
+            reply = error.message;
+          } else throw error;
+        }
+        setStorageWarning(!rememberTurn({ id: crypto.randomUUID(), question, reply, source: "model" }));
         setPending(null);
         sounds.play("reply");
         return;

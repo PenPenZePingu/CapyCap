@@ -1,5 +1,7 @@
 "use client";
 
+import { eventAnchor, eventsPath } from "../../lib/events/contract";
+import { useStudentSupport } from "../../lib/student-support/store";
 import { CalendarDays, BriefcaseBusiness, Heart, House, ListChecks } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { describeDeadline, dueGroup, dueGroups, type Deadline } from "../../lib/career/dates";
@@ -20,6 +22,7 @@ function Section({ title, icon, items, empty }: { title: string; icon: ReactNode
 
 export function PersonalReminders() {
   const state = useWorkspace();
+  const { events } = useStudentSupport();
   const [error, setError] = useState(false);
   useEffect(() => {
     const listener = () => setError(true);
@@ -46,6 +49,12 @@ export function PersonalReminders() {
       (task.role !== "send" || !appDue.some((app) => app.id === task.applicationId && app.due?.date === task.due?.date)))
       .map((task) => ({ id: task.id, label: task.title, link: dossierHref(task.applicationId, "#" + encodeURIComponent(task.id)), due: task.due! })),
   ];
+  for (const { listing } of Object.values(events)) {
+    if (listing.deadline?.date) deadlines.push({
+      id: "event:" + listing.id, label: "Inscription · " + listing.title,
+      link: eventsPath + "#" + eventAnchor(listing.id), due: listing.deadline,
+    });
+  }
   deadlines.sort((a, b) => dueGroup(a.due) - dueGroup(b.due) || (a.due.date ?? "").localeCompare(b.due.date ?? "") ||
     (a.due.time ?? "23:59").localeCompare(b.due.time ?? "23:59"));
   const homes = favorites.flatMap(({ kind, id }) => kind === "housing" && state.homes[id] ?

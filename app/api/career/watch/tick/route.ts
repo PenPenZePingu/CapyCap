@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { CanvaError, digest, failure, getConfig, json } from "../../../../../lib/canva/server";
 import { runWatch, watchConfigured, requireWatchEnvironment } from "../../../../../lib/career/watch";
+import { eventsWatch } from "../../../../../lib/events/watch";
 import { housingWatch } from "../../../../../lib/housing/watch";
 
 export const runtime = "nodejs";
@@ -16,9 +17,11 @@ export async function POST(request: NextRequest) {
     const actual = Buffer.from(digest(request.headers.get("authorization") ?? ""));
     if (!timingSafeEqual(expected, actual)) throw new CanvaError(401, "Déclencheur non autorisé.");
     const config = getConfig(request);
-    const [career, housing] = await Promise.allSettled([runWatch(config, "scheduled"), housingWatch.runWatch(config, "scheduled")]);
-    if (career.status === "rejected" || housing.status === "rejected")
+    const [career, housing, events] = await Promise.allSettled([
+      runWatch(config, "scheduled"), housingWatch.runWatch(config, "scheduled"), eventsWatch.runWatch(config, "scheduled"),
+    ]);
+    if (career.status === "rejected" || housing.status === "rejected" || events.status === "rejected")
       return json({ error: "Une recherche planifiée n’a pas pu être exécutée." }, 503);
-    return json({ outcome: career.value, housing: housing.value });
+    return json({ outcome: career.value, housing: housing.value, events: events.value });
   } catch (error) { return failure(error); }
 }
