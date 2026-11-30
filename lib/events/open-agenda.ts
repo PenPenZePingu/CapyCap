@@ -85,6 +85,11 @@ function readListing(raw: unknown, criteria: EventCriteria, now: string): EventL
   const dates = schedule(raw, from, to);
   if (!dates) return;
   const { start, end } = dates;
+  const firstDate = calendarDay(raw.firstdate_begin);
+  const lastDate = calendarDay(raw.lastdate_end);
+  const availableFrom = firstDate && firstDate > now ? firstDate : now;
+  const availability = lastDate && lastDate > availableFrom && availableFrom <= start && lastDate >= end
+    ? { from: availableFrom, to: lastDate } : undefined;
   const description = text(raw.description_fr, 300);
   const longDescription = text(raw.longdescription_fr, 4000);
   const conditions = text(raw.conditions_fr, 700);
@@ -95,10 +100,10 @@ function readListing(raw: unknown, criteria: EventCriteria, now: string): EventL
   const words = fold(criteria.keywords ?? "").match(/[\p{L}\p{N}]+/gu)?.filter((word) => word.length >= 3) ?? [];
   if (!words.every((word) => details.includes(word) || fold(longDescription).includes(word))) return;
   const listing: EventListing = {
-    id: eventId(title, city, calendarDay(raw.firstdate_begin) ?? start), title, city, start, end, type, url: url.href,
+    id: eventId(title, city, firstDate ?? start), title, city, start, end, type, url: url.href, availability,
     source: source ? "OpenAgenda · " + source : "OpenAgenda", venue: text(raw.location_name, 130) || undefined,
     description: description || undefined, ...listingPrice(conditions),
-    deadline: listingDeadline(conditions + " " + longDescription, url.href, end),
+    deadline: listingDeadline(conditions + " " + longDescription, url.href, availability?.to ?? end),
   };
   return eventMatches(listing, criteria, now) ? listing : undefined;
 }

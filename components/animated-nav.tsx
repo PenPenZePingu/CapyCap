@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Bookmark, BriefcaseBusiness, ChevronDown, Compass, FileText, House, Menu, MessageCircle, Sparkles, X } from "lucide-react";
+import { Bookmark, BriefcaseBusiness, CalendarDays, ChevronDown, Compass, FileText, House, Menu, MessageCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { sections } from "../lib/sections";
 import { SettingsButton } from "./settings-panel";
@@ -14,6 +14,7 @@ const mainLinks = [
   { href: "/rubriques/mobilite", text: "Mobilité", icon: Compass },
   { href: "/rubriques/emploi", text: "Carrière", icon: BriefcaseBusiness },
   { href: "/#assistant", text: "Capy IA", icon: MessageCircle },
+  { href: "/#planning", text: "Planning", icon: CalendarDays },
 ];
 
 const illustratedDestinations = [
@@ -22,6 +23,7 @@ const illustratedDestinations = [
   { scene: "emploi", to: "/rubriques/emploi", title: "Stages et emplois", icon: BriefcaseBusiness, dock: "Emploi" },
   { scene: "candidatures", to: "/rubriques/candidatures", title: "Candidatures", icon: FileText },
   { scene: "rappels", to: "/#rappels", title: "Favoris et rappels", icon: Bookmark, dock: "Rappels" },
+  { scene: "planning", to: "/#planning", title: "Mon planning", icon: CalendarDays },
   { scene: "mobilite", to: "/rubriques/mobilite", title: "Mobilité", icon: Compass },
   { scene: "projets", to: "/#projets", title: "Mes projets", icon: Sparkles, dock: "Projets" },
 ];
@@ -126,7 +128,7 @@ export function AnimatedNav() {
           </button>
         </div>
         <nav className="pop-mobile-nav" aria-label="Navigation mobile">
-          {[mainLinks[0], mainLinks[1], mainLinks[4]].map(({ href, text, icon: Icon }) => (
+          {[mainLinks[0], mainLinks[1], mainLinks[4], mainLinks[5]].map(({ href, text, icon: Icon }) => (
             <AnimatedLink key={href} href={href} className="pop-nav-link" onClick={closeDrawer}
               aria-current={href === pathname ? "page" : undefined}>
               <Icon size={17} aria-hidden="true" />{text}

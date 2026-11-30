@@ -9,7 +9,7 @@ import { eventsWatch } from "../../../../lib/events/watch";
 import { SupportError } from "../../../../lib/student-support/research";
 
 export const runtime = "nodejs";
-export const maxDuration = 45;
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,22 +29,30 @@ export async function POST(request: NextRequest) {
     sameOrigin(request, config);
     await requireSession(request, config);
     const body = await requestObject(request, 8500);
-    if (body.action === "start" || body.action === "chat-start") {
+    if (body.action === "start" || body.action === "chat-start" || body.action === "run") {
       if (body.frequency !== undefined && !isWatchFrequency(body.frequency)) throw new CanvaError(400, "Choisis une fréquence proposée.");
       let criteria = readEventCriteria(body.criteria);
       if (body.action === "chat-start") {
         if (typeof body.text !== "string" || !body.text.trim() || body.text.length > 1500) throw new CanvaError(400, "Décris les événements que tu recherches.");
         criteria = await eventsFromChat(body.text, criteria ?? {}, request.signal);
       }
-      if (!criteria) throw new CanvaError(400, "Renseigne une ville et des critères valides pour la veille.");
-      await eventsWatch.startWatch(config, criteria, "criteria", isWatchFrequency(body.frequency) ? body.frequency : undefined);
+      if (!criteria && (body.action !== "run" || body.criteria !== undefined))
+        throw new CanvaError(400, "Renseigne une ville et des critères valides pour la veille.");
+      const current = await eventsWatch.watchView(config, true);
+      const changed = criteria && JSON.stringify(readEventCriteria(current.criteria)) !== JSON.stringify(criteria);
+      const frequency = isWatchFrequency(body.frequency) ? body.frequency : undefined;
+      if (criteria && (body.action !== "run" || current.active)) {
+        if (!current.active || changed) await eventsWatch.startWatch(config, criteria, "criteria", frequency);
+        else if (frequency) await eventsWatch.setWatchFrequency(config, frequency);
+      }
+      if (body.action !== "chat-start") {
+        const outcome = await eventsWatch.runWatch(config, "manual", true);
+        return json({ ...await eventsWatch.watchView(config), outcome });
+      }
     } else if (body.action === "stop") await eventsWatch.stopWatch(config);
     else if (body.action === "frequency" && isWatchFrequency(body.frequency)) await eventsWatch.setWatchFrequency(config, body.frequency);
     else if (body.action === "seen" && typeof body.snapshot === "number" && Number.isFinite(body.snapshot)) await eventsWatch.markWatchSeen(config, body.snapshot);
-    else if (body.action === "run") {
-      const outcome = await eventsWatch.runWatch(config, "manual");
-      return json({ ...await eventsWatch.watchView(config), outcome });
-    } else throw new CanvaError(400, "Action de veille événements invalide.");
+    else throw new CanvaError(400, "Action de veille événements invalide.");
     return json(await eventsWatch.watchView(config));
   } catch (error) {
     if (error instanceof SupportError || error instanceof CareerError) return json({ error: error.message }, error.status);

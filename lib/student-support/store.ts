@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { emptyAidProfile, type AidProfile } from "./aids";
 import type { SavedEvent } from "../events/contract";
+import type { PlanningItem } from "../planning/contract";
 import type { Envelope, Operation } from "./budget";
 
 type State = {
@@ -11,10 +12,11 @@ type State = {
   personalAids: { id: string; title: string; url?: string }[];
   entries: Operation[];
   events: Record<string, SavedEvent>;
+  planning: Record<string, PlanningItem>;
   envelopes: Envelope[];
   categories: string[];
 };
-const empty: State = { profile: emptyAidProfile, aids: [], personalAids: [], entries: [], events: {}, envelopes: [], categories: [] };
+const empty: State = { profile: emptyAidProfile, aids: [], personalAids: [], entries: [], events: {}, planning: {}, envelopes: [], categories: [] };
 const key = "capycap:student-support:v1";
 const eventName = "capycap:student-support-change";
 let raw: string | null | undefined;

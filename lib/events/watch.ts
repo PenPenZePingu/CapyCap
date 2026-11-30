@@ -15,4 +15,5 @@ export const eventsWatch = createWatch<EventCriteria, EventListing>("events-watc
   }
 }, (event) => event.id, (previous, next) =>
   previous.cents !== next.cents || previous.deadline?.date !== next.deadline?.date ||
-  previous.deadline?.time !== next.deadline?.time || previous.end !== next.end);
+  previous.deadline?.time !== next.deadline?.time || previous.end !== next.end ||
+  previous.availability?.from !== next.availability?.from || previous.availability?.to !== next.availability?.to);

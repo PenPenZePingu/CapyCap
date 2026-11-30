@@ -8,7 +8,7 @@ import { defaultWatchFrequency, watchTickMinutes, type WatchFrequency, type Watc
 
 type State<C, O> = {
   epoch: string; active: boolean; frequency?: WatchFrequency; criteria?: C; mode?: "criteria" | "profile";
-  offers: WatchOffer<C, O>[]; runs: WatchRun[]; seen: number; nextAt: number;
+  offers: WatchOffer<C, O>[]; runs: WatchRun[]; seen: number; nextAt: number; lastRunEpoch?: string;
 };
 
 const compareAndSet = "local v=redis.call('GET',KEYS[1]); if (v or '')~=ARGV[1] then return 0 end; redis.call('SET',KEYS[1],ARGV[2]); return 1";
@@ -108,7 +108,7 @@ export function createWatch<C, O>(key: string, search: (criteria: C) => Promise<
     return update(config, (state) => seen > state.seen ? { ...state, seen } : state);
   }
 
-  async function runWatch(config: Config, mode: WatchRun["mode"]) {
+  async function runWatch(config: Config, mode: WatchRun["mode"], allowChangedCriteria = false) {
     const lock = config.namespace + key + ":lock";
     const ticket = secret();
     if (await redis(config, "SET", lock, ticket, "NX", "EX", 100) !== "OK") return "busy";
@@ -116,7 +116,10 @@ export function createWatch<C, O>(key: string, search: (criteria: C) => Promise<
       const { state } = await get(config);
       if (!state.active || !state.criteria) return "inactive";
       const now = Date.now();
-      if ((mode === "scheduled" && state.nextAt > now) || (mode === "manual" && (state.runs[0]?.at ?? 0) + 60_000 > now)) return "early";
+      const coolingDown = (state.runs[0]?.at ?? 0) + 60_000 > now;
+      const sameRevision = state.lastRunEpoch === state.epoch;
+      if ((mode === "scheduled" && state.nextAt > now) ||
+        (mode === "manual" && coolingDown && (!allowChangedCriteria || sameRevision))) return "early";
       const criteria = state.criteria;
       let offers: O[] = [], notice: string | undefined;
       try {
@@ -139,7 +142,7 @@ export function createWatch<C, O>(key: string, search: (criteria: C) => Promise<
         }) : current.offers;
         const run = { at, mode, found: offers.length, added: newOffers.length, notice };
         const keepNext = current.nextAt !== state.nextAt || (mode === "manual" && current.nextAt > 0);
-        return { ...current, offers: [...newOffers, ...archived], runs: [run, ...current.runs],
+        return { ...current, offers: [...newOffers, ...archived], lastRunEpoch: state.epoch, runs: [run, ...current.runs],
           nextAt: keepNext ? current.nextAt : nextSearch(now, current.frequency ?? defaultWatchFrequency, mode === "scheduled") };
       });
       return updated.epoch === state.epoch ? "done" : "inactive";

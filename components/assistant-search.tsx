@@ -9,6 +9,7 @@ import { isChecklistProgressQuestion, summarizeProject } from "../lib/cappy-chat
 import { answerWatchChat, watchCommand, watchKind, type WatchChatState } from "../lib/career/watch-client";
 import { eventsWatchHref, type EventCriteria } from "../lib/events/contract";
 import { EventRequestError, eventCriteriaFromChat, eventResultsHref, eventSearchQuestion, eventSearchReply, searchEventList } from "../lib/events/client";
+import { answerPlanningChat } from "../lib/planning/chat-client";
 import { housingWatchHref, watchHref } from "../lib/career/watch-contract";
 import { getPlanSnapshot, readPlan } from "../lib/mobility/storage";
 import { sections } from "../lib/sections";
@@ -42,6 +43,7 @@ function searchWords(value: string) {
 }
 
 function SectionPointers({ question, source, reply = "" }: { question: string; source: ReplySource; reply?: string }) {
+  if (/^(?:\d+ créneau(?:x)? ajouté(?:s)? au planning|Ces créneaux figurent déjà dans ton planning)/.test(reply)) return <Link href="/#planning">Voir mon planning</Link>;
   if (reply.startsWith("Recherche d’événements")) return <Link href={eventResultsHref}>Voir les événements</Link>;
   if (/^Veille événements (?:activée|désactivée)/.test(reply)) return <Link href={eventsWatchHref}>Voir la veille événements</Link>;
   if (/^Veille (?:logement|stages et emplois) (?:activée|désactivée)/.test(reply)) {
@@ -170,6 +172,13 @@ export function AssistantSearch() {
     sounds.play("sent");
 
     try {
+      const planning = !watchCommand(question) && await answerPlanningChat(question, { signal: request.signal });
+      if (planning) {
+        setStorageWarning(!rememberTurn({ id: crypto.randomUUID(), question, reply: planning.text, source: "model" }));
+        setPending(null);
+        sounds.play("reply");
+        return;
+      }
       const watchReply = await answerWatchChat(question, watchChat.current, { signal: request.signal });
       if (watchReply) {
         setStorageWarning(!rememberTurn({ id: crypto.randomUUID(), question, reply: watchReply, source: "project" }));
