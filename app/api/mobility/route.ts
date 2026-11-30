@@ -1,3 +1,4 @@
+import { withLocale, localizeApiMessage } from "../../../lib/i18n/request";
 import { isRecord } from "../../../lib/cappy-chat/contract";
 import { readProfile } from "../../../lib/mobility/profile";
 import { MobilityResearchError, researchMobility } from "../../../lib/mobility/research";
@@ -52,10 +53,10 @@ async function readBody(request: Request): Promise<unknown> {
 }
 
 function json(value: unknown, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
+  return Response.json(localizeApiMessage(value), { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function POST(request: Request) {
+export const POST = withLocale(async function(request: Request) {
   if (!sameOrigin(request)) return json({ error: "Ouvre la recherche officielle depuis CapyCap." }, 403);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return json({ error: "Requête JSON requise." }, 415);
   let input: unknown;
@@ -72,4 +73,4 @@ export async function POST(request: Request) {
     return error instanceof MobilityResearchError ? json({ error: error.message }, error.status) :
       json({ error: "La recherche officielle est momentanément indisponible. Réessaie dans un instant." }, 502);
   }
-}
+});

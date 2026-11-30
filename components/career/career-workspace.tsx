@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { ArrowUpRight, FileText, Search } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -40,6 +42,7 @@ function salary(offer: Opportunity) {
 }
 
 export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
+  const t = useT();
   const workspace = useWorkspace();
   const params = useSearchParams();
   const linkedApp = params.get("dossier") || "";
@@ -139,7 +142,7 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
     const command = question.trim();
     if (!command || (!watchCommand(command) && !awaitingWatch && !consent)) return;
     await run(async () => {
-      const planning = consent && !watchCommand(command) && await answerPlanningChat(command);
+      const planning = consent && !watchCommand(command) && await answerPlanningChat(command, { locale: t.locale });
       if (planning) {
         setQuestion("");
         setTurns((items) => [...items.slice(-7), { question: command, text: planning.text }]);
@@ -273,14 +276,14 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
   }
 
   return <div className={styles.root}>
-    <nav className={styles.tabs} aria-label="Emploi et stages">{(Object.entries(tabs) as [Tab, string][]).map(([id, label]) =>
-      <button key={id} type="button" aria-pressed={active === id} onClick={() => { setTab(id); setProfileText(undefined); }}>{label}</button>)}</nav>
-    {error && <p role="alert" className={styles.alert}>{error}</p>}
-    {message && <p role="status">{message}</p>}
+    <nav className={styles.tabs} aria-label={t("Emploi et stages")}>{(Object.entries(tabs) as [Tab, string][]).map(([id, label]) =>
+      <button key={id} type="button" aria-pressed={active === id} onClick={() => { setTab(id); setProfileText(undefined); }}>{t(label)}</button>)}</nav>
+    {error && <p role="alert" className={styles.alert}>{t(error)}</p>}
+    {message && <p role="status">{t(message)}</p>}
     {active === "explorer" && <div className={styles.stack}>
       <section className={styles.panel} aria-labelledby="career-search-title">
-        <div className={styles.header}><Search size={25} aria-hidden="true" /><h2 id="career-search-title">Explorer les offres</h2></div>
-        <SearchModeSwitch label="Mode de recherche" value={searchMode} onChange={setSearchMode} />
+        <div className={styles.header}><Search size={25} aria-hidden="true" /><h2 id="career-search-title">{t("Explorer les offres")}</h2></div>
+        <SearchModeSwitch label={t("Mode de recherche")} value={searchMode} onChange={setSearchMode} />
         <div hidden={searchMode !== "manual"}>
           <SearchFields criteria={criteria} set={setCriteria} search={(value) => void run(() => search(value))} busy={busy} />
         </div>
@@ -290,31 +293,31 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
       </section>
       <section className={styles.panel} aria-labelledby="career-results-title" id="career-watch">
         <div className={styles.header} id="career-results">
-          <h2 id="career-results-title">Résultats</h2>
-          <SearchModeSwitch label="Source des résultats" value={resultMode} onChange={setResultMode} />
+          <h2 id="career-results-title">{t("Résultats")}</h2>
+          <SearchModeSwitch label={t("Source des résultats")} value={resultMode} onChange={setResultMode} />
         </div>
         {resultMode === "watch" ? <CareerWatchResults watch={watch} select={setFocused} showStatus={searchMode !== "watch"} /> : result ? <>
-        <div className={styles.header}><h3>Offres vérifiées</h3><span className={styles.counter} role="status">{list.length} offre{list.length === 1 ? "" : "s"}</span></div>
-        {result.notice && <p>{result.notice}</p>}
+        <div className={styles.header}><h3>{t("Offres vérifiées")}</h3><span className={styles.counter} role="status">{t(list.length)}{t(" offre")}{t(list.length === 1 ? "" : "s")}</span></div>
+        {result.notice && <p>{t(result.notice)}</p>}
         <FilterFields criteria={filters} set={(next) => { setFilters(next); setLimit(perPage); }} deadline={deadlineOnly} setDeadline={setDeadlineOnly} />
-        <div className={styles.row}><label>Trier par<select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-          {Object.entries(sorts).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-          <button type="button" onClick={() => { setFilters({}); setDeadlineOnly(false); setLimit(perPage); }}>Effacer les filtres</button>
-          <button type="button" disabled={busy} onClick={() => void run(() => search(criteria))}>Relancer la recherche Web</button></div>
+        <div className={styles.row}><label>{t("Trier par")}<select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
+          {Object.entries(sorts).map(([value, label]) => <option value={value} key={value}>{t(label)}</option>)}</select></label>
+          <button type="button" onClick={() => { setFilters({}); setDeadlineOnly(false); setLimit(perPage); }}>{t("Effacer les filtres")}</button>
+          <button type="button" disabled={busy} onClick={() => void run(() => search(criteria))}>{t("Relancer la recherche Web")}</button></div>
         <OpportunityMap offers={list.map(({ offer }) => offer)} />
-        {visible.length ? <div className={styles.gallery} aria-label="Galerie des offres">{visible.map(({ offer, match }, index) =>
+        {visible.length ? <div className={styles.gallery} aria-label={t("Galerie des offres")}>{visible.map(({ offer, match }, index) =>
           <OpportunityCard key={offer.id} offer={offer} match={match} index={index + 1} select={() => setFocused(offer)}
             favorite={!!workspace.favorites[favoriteKey("career", offer.id)]} toggle={() => {
               setFocused(offer);
               const done = workspace.favorites[favoriteKey("career", offer.id)] ? setFavorite("career", offer.id, false) : saveOpportunity(offer);
               if (done) setMessage("Favoris mis à jour.");
-            }} />)}</div> : <div className={styles.empty}><CapyMascot role="professionnel" size="sm" /><div><h3>Aucune offre vérifiée</h3>
-              <p>Élargis un critère ou consulte les pistes disponibles.</p></div></div>}
-        {limit < list.length && <button type="button" onClick={() => setLimit(limit + perPage)}>Voir plus d’offres</button>}
-        {result.leads.length > 0 && <section className={styles.leads}><h3>Pistes à consulter</h3><div className={styles.grid}>{result.leads.map((lead) =>
-          <article className={styles.tile} key={lead.url}><span className={styles.tag}>{lead.source}</span><h4>{lead.title}</h4>
-            <a href={lead.url} target="_blank" rel="noopener noreferrer" className={styles.action}>Explorer <ArrowUpRight size={16} /></a></article>)}</div></section>}
-        </> : <p>Lance une recherche manuelle pour afficher ses résultats ici.</p>}
+            }} />)}</div> : <div className={styles.empty}><CapyMascot role="professionnel" size="sm" /><div><h3>{t("Aucune offre vérifiée")}</h3>
+              <p>{t("Élargis un critère ou consulte les pistes disponibles.")}</p></div></div>}
+        {limit < list.length && <button type="button" onClick={() => setLimit(limit + perPage)}>{t("Voir plus d’offres")}</button>}
+        {result.leads.length > 0 && <section className={styles.leads}><h3>{t("Pistes à consulter")}</h3><div className={styles.grid}>{result.leads.map((lead) =>
+          <article className={styles.tile} key={lead.url}><span className={styles.tag}>{t(lead.source)}</span><h4>{t(lead.title)}</h4>
+            <a href={lead.url} target="_blank" rel="noopener noreferrer" className={styles.action}>{t("Explorer ")}<ArrowUpRight size={16} /></a></article>)}</div></section>}
+        </> : <p>{t("Lance une recherche manuelle pour afficher ses résultats ici.")}</p>}
       </section>
     </div>}
     {active === "dossiers" && <Applications selected={selected} select={(id) => { setAppId(id); setFocused(undefined); }} generate={prepare}
@@ -322,19 +325,18 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
     {active === "documents" && <Documents key={docId + selectedId + kind} selected={selected} editor={editor}
       kind={kind} selectApplication={(id) => { setAppId(id); setDocId(""); }} open={openDocs} profileText={profileText} />}
     <section className={styles.chat} aria-labelledby="career-chat-title">
-      <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="career-chat-title">Parle carrière avec Cappy</h2></div>
-      {focused && <p>Offre sélectionnée · {focused.title}</p>}
-      <div aria-live="polite" className={styles.transcript}>{turns.map((turn, index) => <article key={index}><p><strong>Toi</strong> · {turn.question}</p>
-        <p className={styles.description}><strong>Cappy</strong> · {turn.text}</p></article>)}</div>
-      {pending && <div className={styles.confirm}><p>{pending.label}</p><div className={styles.row}>
-        <button className={styles.primary} type="button" onClick={() => { if (pending.run()) { setPending(undefined); setMessage("Modification enregistrée."); } }}>Confirmer</button>
-        <button type="button" onClick={() => setPending(undefined)}>Annuler</button></div></div>}
+      <div className={styles.header}><PaintedAvatar scene="emploi" /><h2 id="career-chat-title">{t("Parle carrière avec Cappy")}</h2></div>
+      {focused && <p>{t("Offre sélectionnée · ")}{t(focused.title)}</p>}
+      <div aria-live="polite" className={styles.transcript}>{turns.map((turn, index) => <article key={index}><p><strong>{t("Toi")}</strong> · {t(turn.question)}</p>
+        <p className={styles.description}><strong>Cappy</strong> · {t(turn.text)}</p></article>)}</div>
+      {pending && <div className={styles.confirm}><p>{t(pending.label)}</p><div className={styles.row}>
+        <button className={styles.primary} type="button" onClick={() => { if (pending.run()) { setPending(undefined); setMessage("Modification enregistrée."); } }}>{t("Confirmer")}</button>
+        <button type="button" onClick={() => setPending(undefined)}>{t("Annuler")}</button></div></div>}
       <form className={styles.stack} onSubmit={ask}>
-        <label>Ton message à Cappy<textarea maxLength={1200} value={question} onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Trouve-moi des stages en analyse de données à Paris." /></label>
-        <label className={styles.check}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-          J’autorise l’envoi de ce message à Groq pour interpréter ma demande.</label>
-        <button className={styles.primary} type="submit" disabled={(!consent && !awaitingWatch && !watchCommand(question)) || !question.trim() || busy}><FileText size={16} aria-hidden="true" /> Envoyer à Cappy</button>
+        <label>{t("Ton message à Cappy")}<textarea maxLength={1200} value={question} onChange={(event) => setQuestion(event.target.value)}
+          placeholder={t("Trouve-moi des stages en analyse de données à Paris.")} /></label>
+        <label className={styles.check}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{t("J’autorise l’envoi de ce message à Groq pour interpréter ma demande.")}</label>
+        <button className={styles.primary} type="submit" disabled={(!consent && !awaitingWatch && !watchCommand(question)) || !question.trim() || busy}><FileText size={16} aria-hidden="true" />{t(" Envoyer à Cappy")}</button>
       </form>
     </section>
   </div>;

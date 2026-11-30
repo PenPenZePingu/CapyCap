@@ -88,9 +88,9 @@ export function dueGroup(deadline?: Deadline, now = new Date()) {
   return delta <= 7 - weekday ? 3 : 4;
 }
 
-export function describeDeadline(deadline?: Deadline) {
+export function describeDeadline(deadline?: Deadline, locale = "fr-FR") {
   if (!deadline) return "Date limite non renseignée";
   if (!deadline.date) return "Date à confirmer";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(deadline.date)) +
+  return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(deadline.date)) +
     (deadline.time ? " · " + deadline.time : "") + (deadline.zone ? " " + deadline.zone : "");
 }

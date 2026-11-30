@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import { useDecorativeMotion } from "../lib/preferences";
 import Image from "next/image";
@@ -16,6 +18,7 @@ type MascotProps = {
 };
 
 function CapyMedia({ asset, alt, eager }: { asset: ReturnType<typeof resolveCapyAsset>; alt: string; eager: boolean }) {
+  const t = useT();
   const [ended, setEnded] = useState(false);
   const animated = useDecorativeMotion();
   const motion = animated ? asset.motion : undefined;
@@ -36,7 +39,7 @@ function CapyMedia({ asset, alt, eager }: { asset: ReturnType<typeof resolveCapy
       )}
       <Image
         src={asset.motion?.poster ?? asset.src}
-        alt={alt}
+        alt={t(alt)}
         width={512}
         height={512}
         unoptimized
@@ -51,10 +54,11 @@ function CapyMedia({ asset, alt, eager }: { asset: ReturnType<typeof resolveCapy
 export function CapyMascot({
   role = "classique", mood = "idle", size = "md", alt = "", eager = false, playKey = 0, preview,
 }: MascotProps) {
+  const t = useT();
   const asset = resolveCapyAsset(role, mood, preview);
   return (
     <span className="capy-mascot" data-size={size} aria-hidden={alt ? undefined : true}>
-      <CapyMedia key={[role, mood, preview, playKey].join(":")} asset={asset} alt={alt} eager={eager} />
+      <CapyMedia key={[role, mood, preview, playKey].join(":")} asset={asset} alt={t(alt)} eager={eager} />
     </span>
   );
 }

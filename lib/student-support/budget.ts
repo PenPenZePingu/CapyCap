@@ -1,3 +1,6 @@
+import { getCopy } from "../i18n/translate";
+import type { Locale } from "../i18n/locale";
+
 export const baseCategories = ["Logement", "Alimentation", "Transport", "Santé", "Études", "Laverie", "Loisirs", "Autres"];
 export const periods = { day: "Jour", week: "Semaine", month: "Mois", year: "Année" } as const;
 export type Period = keyof typeof periods;
@@ -19,8 +22,11 @@ export function moneyCents(input: string) {
   const [whole, fraction = ""] = text.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
-const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-export const money = (cents: number) => euros.format(cents / 100);
+const euros = {
+  fr: new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }),
+  en: new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }),
+};
+export const money = (cents: number, locale: "fr" | "en" = "fr") => euros[locale].format(cents / 100);
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 export const today = () => iso(new Date());
 export function validDate(value: string) {
@@ -51,10 +57,10 @@ export function totals(operations: Operation[]) {
   }, { income: 0, expense: 0, plannedIncome: 0, plannedExpense: 0 });
 }
 
-export function chartSeries(period: Period, start: string, end: string, operations: Operation[]) {
+export function chartSeries(period: Period, start: string, end: string, operations: Operation[], locale = "fr-FR") {
   const cursor = new Date(start + "T00:00:00Z");
   const series = [];
-  const formatter = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...(period === "year" ? { month: "short" } : { day: "numeric", month: "short" }) });
+  const formatter = new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...(period === "year" ? { month: "short" } : { day: "numeric", month: "short" }) });
   while (iso(cursor) < end) {
     const key = iso(cursor).slice(0, period === "year" ? 7 : 10);
     series.push({ key, label: formatter.format(cursor), ...totals(operations.filter(({ date }) => date.startsWith(key))) });
@@ -69,15 +75,16 @@ const csvField = (field: string) => {
   return '"' + safe.replace(/"/g, '""') + '"';
 };
 
-export function budgetCsv(operations: Operation[], envelopes: Envelope[]) {
-  const amount = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+export function budgetCsv(operations: Operation[], envelopes: Envelope[], locale: Locale = "fr") {
+  const t = getCopy(locale);
+  const amount = (cents: number) => (cents / 100).toFixed(2).replace(".", locale === "fr" ? "," : ".");
   const rows = [
-    ["Type", "Date ou mois", "Libellé", "Catégorie", "Statut", "Montant (EUR)", "Enseigne", "Source", "Quantité", "Origine du prix", "Montant proposé (EUR)"],
-    ...operations.map((entry) => [entry.type === "income" ? "Entrée" : "Dépense", entry.date, entry.label, entry.category,
-      entry.planned ? "Prévue" : "Enregistrée", amount(entry.cents), entry.purchase?.merchant ?? "", entry.purchase?.url ?? "",
-      entry.purchase?.quantity ?? "", entry.purchase ? purchasePriceLabel(entry.purchase.price) : "",
+    ["Type", "Date ou mois", "Libellé", "Catégorie", "Statut", "Montant (EUR)", "Enseigne", "Source", "Quantité", "Origine du prix", "Montant proposé (EUR)"].map((column) => t(column)),
+    ...operations.map((entry) => [t(entry.type === "income" ? "Entrée" : "Dépense"), entry.date, entry.label, baseCategories.includes(entry.category) ? t(entry.category) : entry.category,
+      t(entry.planned ? "Prévue" : "Enregistrée"), amount(entry.cents), entry.purchase?.merchant ?? "", entry.purchase?.url ?? "",
+      entry.purchase?.quantity ?? "", entry.purchase ? t(purchasePriceLabel(entry.purchase.price)) : "",
       entry.purchase ? amount(entry.purchase.cents) : ""]),
-    ...envelopes.map((entry) => ["Enveloppe", entry.month, entry.category, entry.category, "Plafond", amount(entry.cents), "", "", "", "", ""]),
+    ...envelopes.map((entry) => [t("Enveloppe"), entry.month, entry.category, entry.category, t("Plafond"), amount(entry.cents), "", "", "", "", ""]),
   ];
   return "\ufeff" + rows.map((row) => row.map(csvField).join(";")).join("\r\n") + "\r\n";
 }

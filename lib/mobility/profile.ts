@@ -65,12 +65,16 @@ export function sameProfile(first: MobilityProfile, second: MobilityProfile) {
   return JSON.stringify(first) === JSON.stringify(second);
 }
 
-export function formatDuration(profile: MobilityProfile) {
+export function formatDuration(profile: MobilityProfile, language: "fr" | "en" = "fr") {
+  if (language === "en") {
+    const unit = { days: "day", weeks: "week", months: "month", years: "year" }[profile.durationUnit];
+    return new Intl.NumberFormat("en-GB", { style: "unit", unit, unitDisplay: "long" }).format(profile.durationAmount);
+  }
   const [singular, plural] = durationUnits[profile.durationUnit];
   return profile.durationAmount + " " + (profile.durationAmount === 1 ? singular : plural);
 }
 
-export function formatDeparture(departure: string) {
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" })
+export function formatDeparture(departure: string, locale = "fr-FR") {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(departure + "T00:00:00Z"));
 }

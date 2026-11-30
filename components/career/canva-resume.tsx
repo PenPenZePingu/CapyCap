@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { Download, ExternalLink } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -63,6 +65,7 @@ async function verifyPdf(blob: Blob, draft: Draft) {
 const offerTitle = ({ title, employer }: Application["offer"]) => [title, employer].filter(Boolean).join(" · ");
 
 export function CanvaResume({ source, profile, application }: { source: string; profile: CareerProfile; application?: Application }) {
+  const t = useT();
   const consentOutcome = useSearchParams().get("canvaCV");
   const workspace = useWorkspace();
   const [applicationId, setApplicationId] = useState(application?.id ?? "");
@@ -70,7 +73,7 @@ export function CanvaResume({ source, profile, application }: { source: string; 
   const favorites = Object.values(workspace.applications).filter(({ id }) => id === applicationId ||
     Object.hasOwn(workspace.favorites, favoriteKey("career", id)));
   const [access, setAccess] = useState<"owner" | "authorize" | "ready" | "hidden">("hidden");
-  const [style, setStyle] = useState<ResumeStyle>({ ...initialResumeStyle, target: application ? offerTitle(application.offer) : "" });
+  const [style, setStyle] = useState<ResumeStyle>({ ...initialResumeStyle, language: t.locale, target: application ? offerTitle(application.offer) : "" });
   const [color, setColor] = useState("#342b53");
   const [consent, setConsent] = useState(false);
   const [stage, setStage] = useState("");
@@ -213,86 +216,84 @@ export function CanvaResume({ source, profile, application }: { source: string; 
   if (access === "hidden") return null;
 
   return <section className={styles.panel} id="career-canva-cv" aria-labelledby="canva-cv-title">
-    <h2 id="canva-cv-title">Créer mon CV avec Canva</h2>
+    <h2 id="canva-cv-title">{t("Créer mon CV avec Canva")}</h2>
     {access === "authorize" && consentOutcome && Object.hasOwn(consentMessages, consentOutcome) &&
-      <p role="alert">{consentMessages[consentOutcome]}</p>}
-    {access === "owner" && <p>Ouvre ta session propriétaire dans Paramètres → Applications connectées → Canva, puis rouvre cette rubrique.</p>}
+      <p role="alert">{t(consentMessages[consentOutcome])}</p>}
+    {access === "owner" && <p>{t("Ouvre ta session propriétaire dans Paramètres → Applications connectées → Canva, puis rouvre cette rubrique.")}</p>}
     {access === "authorize" && <button type="button" className={styles.primary} disabled={busy} onClick={() => void run(async (signal) => {
       const response = await send("authorize", {}, signal);
       const { url } = await response.json();
       window.location.assign(url);
-    })}>Autoriser Canva pour mon CV</button>}
+    })}>{t("Autoriser Canva pour mon CV")}</button>}
     {access === "ready" && <>
-      <p>Utilise les informations de <a href="#career-profile-title">Mon profil</a> et le texte libre ou importé au-dessus.</p>
-      <label>Offre favorite pour ce CV<select value={selected?.id ?? ""} disabled={busy} onChange={(event) => chooseApplication(event.target.value)}>
-        <option value="">CV sans dossier de candidature</option>
-        {favorites.map(({ id, offer }) => <option key={id} value={id}>{offerTitle(offer)}</option>)}
+      <p>{t("Utilise les informations de ")}<a href="#career-profile-title">{t("Mon profil")}</a>{t(" et le texte libre ou importé au-dessus.")}</p>
+      <label>{t("Offre favorite pour ce CV")}<select value={selected?.id ?? ""} disabled={busy} onChange={(event) => chooseApplication(event.target.value)}>
+        <option value="">{t("CV sans dossier de candidature")}</option>
+        {favorites.map(({ id, offer }) => <option key={id} value={id}>{t(offerTitle(offer))}</option>)}
       </select></label>
       {selected && <div className={styles.row}>
-        <a className={styles.action} href={dossierHref(selected.id, "#dossier")}>Ouvrir la fiche du poste</a>
-        <a className={styles.action} href={selected.offer.url} target="_blank" rel="noopener noreferrer">Voir l’offre originale</a>
+        <a className={styles.action} href={dossierHref(selected.id, "#dossier")}>{t("Ouvrir la fiche du poste")}</a>
+        <a className={styles.action} href={selected.offer.url} target="_blank" rel="noopener noreferrer">{t("Voir l’offre originale")}</a>
       </div>}
       <details open>
-        <summary>Mon style</summary>
+        <summary>{t("Mon style")}</summary>
         <div className={styles.stack}>
           <div className={styles.fields}>
             <label>Style<select value={style.preset} onChange={(event) => patch("preset", event.target.value as ResumeStyle["preset"])}>
-              {resumeStyles.map((name) => <option key={name}>{name}</option>)}
+              {resumeStyles.map((name) => <option key={name} value={name}>{t(name)}</option>)}
             </select></label>
-            <label>Colonnes<select disabled={style.ats} value={style.ats ? 1 : style.columns} onChange={(event) => patch("columns", Number(event.target.value) as 1 | 2)}>
-              <option value="1">Une</option><option value="2">Deux</option>
+            <label>{t("Colonnes")}<select disabled={style.ats} value={style.ats ? 1 : style.columns} onChange={(event) => patch("columns", Number(event.target.value) as 1 | 2)}>
+              <option value="1">{t("Une")}</option><option value="2">{t("Deux")}</option>
             </select></label>
-            <label>Pages<select value={style.pages} onChange={(event) => patch("pages", Number(event.target.value) as 1 | 2)}>
-              <option value="1">Une</option><option value="2">Deux</option>
+            <label>{t("Pages")}<select value={style.pages} onChange={(event) => patch("pages", Number(event.target.value) as 1 | 2)}>
+              <option value="1">{t("Une")}</option><option value="2">{t("Deux")}</option>
             </select></label>
-            <label>Langue des rubriques<select value={style.language} onChange={(event) => patch("language", event.target.value as "fr" | "en")}>
-              <option value="fr">Français</option><option value="en">English</option>
+            <label>{t("Langue des rubriques")}<select value={style.language} onChange={(event) => patch("language", event.target.value as "fr" | "en")}>
+              <option value="fr">{t("Français")}</option><option value="en">English</option>
             </select></label>
-            <label>Couleur personnalisée<input type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
+            <label>{t("Couleur personnalisée")}<input type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
           </div>
           <div className={styles.row}>
-            <button type="button" disabled={style.colors.length >= 3 || style.colors.includes(color)} onClick={() => patch("colors", [...style.colors, color])}>Ajouter la couleur</button>
+            <button type="button" disabled={style.colors.length >= 3 || style.colors.includes(color)} onClick={() => patch("colors", [...style.colors, color])}>{t("Ajouter la couleur")}</button>
             {style.colors.map((hex) => <button type="button" key={hex} onClick={() => patch("colors", style.colors.filter((item) => item !== hex))}>
-              <span className={styles.resumeColor} style={{ backgroundColor: hex }} /> Retirer {hex}
+              <span className={styles.resumeColor} style={{ backgroundColor: hex }} />{t(" Retirer ")}{t(hex)}
             </button>)}
           </div>
-          <label>Instructions graphiques<textarea rows={4} maxLength={1800} value={style.instructions}
-            onChange={(event) => patch("instructions", event.target.value)} placeholder="Par exemple, bleu marine, titres contrastés et beaucoup d’espace." /></label>
-          <label>Poste ciblé ou offre d’emploi<textarea rows={3} maxLength={4000} value={style.target}
+          <label>{t("Instructions graphiques")}<textarea rows={4} maxLength={1800} value={style.instructions}
+            onChange={(event) => patch("instructions", event.target.value)} placeholder={t("Par exemple, bleu marine, titres contrastés et beaucoup d’espace.")} /></label>
+          <label>{t("Poste ciblé ou offre d’emploi")}<textarea rows={3} maxLength={4000} value={style.target}
             onChange={(event) => patch("target", event.target.value)} /></label>
-          <label className={styles.check}><input type="checkbox" checked={style.ats} onChange={(event) => patch("ats", event.target.checked)} />
-            Mode ATS · une colonne, sans photo ni décoration</label>
+          <label className={styles.check}><input type="checkbox" checked={style.ats} onChange={(event) => patch("ats", event.target.checked)} />{t("Mode ATS · une colonne, sans photo ni décoration")}</label>
           <label className={styles.check}><input type="checkbox" disabled={style.ats} checked={!style.ats && style.photo}
-            onChange={(event) => patch("photo", event.target.checked)} /> Prévoir un emplacement pour ma photo</label>
+            onChange={(event) => patch("photo", event.target.checked)} />{t(" Prévoir un emplacement pour ma photo")}</label>
         </div>
       </details>
-      <label className={styles.check}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-        J’autorise Cappy à analyser mon parcours avec Groq.</label>
+      <label className={styles.check}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{t("J’autorise Cappy à analyser mon parcours avec Groq.")}</label>
       <button type="button" className={styles.primary} disabled={busy || !consent} onClick={() => void run(async (signal) => {
         setPending(undefined); setEditUrl(undefined); await prepare(signal);
-      })}>Analyser mon parcours</button>
+      })}>{t("Analyser mon parcours")}</button>
       {draft && <details open>
-        <summary>Relire le texte préparé</summary>
+        <summary>{t("Relire le texte préparé")}</summary>
         <div className={styles.documentPreview}>
-          <h3>{draft.copy.title}</h3>
-          {draft.copy.headline && <p>{draft.copy.headline}</p>}
-          {draft.copy.contact.length > 0 && <p>{draft.copy.contact.join(" · ")}</p>}
+          <h3>{t(draft.copy.title)}</h3>
+          {draft.copy.headline && <p>{t(draft.copy.headline)}</p>}
+          {draft.copy.contact.length > 0 && <p>{t(draft.copy.contact.join(" · "))}</p>}
           {draft.copy.sections.map((section) => <div key={section.key} className={styles.stack}>
-            <h4>{section.title}</h4>
+            <h4>{t(section.title)}</h4>
             {section.entries.map((entry) => <div key={entry.heading + entry.detail}>
-              <strong>{entry.heading}</strong>{entry.detail && <p>{entry.detail}</p>}
-              {entry.lines.length > 0 && <ul>{entry.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+              <strong>{t(entry.heading)}</strong>{entry.detail && <p>{t(entry.detail)}</p>}
+              {entry.lines.length > 0 && <ul>{entry.lines.map((line, index) => <li key={index}>{t(line)}</li>)}</ul>}
             </div>)}
           </div>)}
-          {draft.copy.missing.length > 0 && <p>À compléter si disponible · {draft.copy.missing.join(", ")}</p>}
+          {draft.copy.missing.length > 0 && <p>{t("À compléter si disponible · ")}{t(draft.copy.missing.join(", "))}</p>}
         </div>
         <button type="button" className={styles.primary} disabled={busy || Boolean(pending)}
-          onClick={() => void run((signal) => generate(draft, "create", signal))}>Créer la maquette éditable dans Canva</button>
+          onClick={() => void run((signal) => generate(draft, "create", signal))}>{t("Créer la maquette éditable dans Canva")}</button>
       </details>}
       {pending && !busy && <button type="button" onClick={() => void run((signal) => generate(pending.draft, pending.stage, signal))}>
-        {pending.stage === "export" ? "Reprendre l’export PDF" : "Reprendre la création"}
+        {t(pending.stage === "export" ? "Reprendre l’export PDF" : "Reprendre la création")}
       </button>}
-      {stage && <p role="status">{stage}</p>}
+      {stage && <p role="status">{t(stage)}</p>}
       {(ready || editUrl || (draft && message)) && <form className={styles.stack} onSubmit={(event) => {
         event.preventDefault();
         void run(async (signal) => {
@@ -302,21 +303,21 @@ export function CanvaResume({ source, profile, application }: { source: string; 
           await generate(next, "create", signal);
         });
       }}>
-        <label>Demander une modification à Cappy<textarea value={revision} maxLength={1000}
-          placeholder="Fais tenir le CV sur une seule page et mets en avant mes expériences internationales."
+        <label>{t("Demander une modification à Cappy")}<textarea value={revision} maxLength={1000}
+          placeholder={t("Fais tenir le CV sur une seule page et mets en avant mes expériences internationales.")}
           onChange={(event) => setRevision(event.target.value)} /></label>
-        <button disabled={busy || !consent || !revision.trim()}>Régénérer et exporter avec Canva</button>
+        <button disabled={busy || !consent || !revision.trim()}>{t("Régénérer et exporter avec Canva")}</button>
       </form>}
       {ready && <div className={styles.stack}>
-        <iframe className={styles.resumePreview} title="Prévisualisation du CV exporté par Canva" src={ready.url} />
-        <button className={styles.primary} type="button" onClick={() => downloadBlob(ready.blob, ready.filename)}><Download size={16} /> Télécharger mon CV</button>
+        <iframe className={styles.resumePreview} title={t("Prévisualisation du CV exporté par Canva")} src={ready.url} />
+        <button className={styles.primary} type="button" onClick={() => downloadBlob(ready.blob, ready.filename)}><Download size={16} />{t(" Télécharger mon CV")}</button>
         {ready.linked ? ready.draft.applicationId &&
-          <a className={styles.action} href={dossierHref(ready.draft.applicationId, "#dossier")}>Retrouver ce CV dans le dossier</a> :
-          <button type="button" disabled={busy} onClick={() => void run(() => attach(ready))}>Réessayer d’enregistrer le CV</button>}
+          <a className={styles.action} href={dossierHref(ready.draft.applicationId, "#dossier")}>{t("Retrouver ce CV dans le dossier")}</a> :
+          <button type="button" disabled={busy} onClick={() => void run(() => attach(ready))}>{t("Réessayer d’enregistrer le CV")}</button>}
       </div>}
       {(editUrl ?? ready?.editUrl) && <a className={styles.action} href={editUrl ?? ready?.editUrl} target="_blank" rel="noreferrer">
-        <ExternalLink size={16} /> Modifier dans Canva</a>}
+        <ExternalLink size={16} />{t(" Modifier dans Canva")}</a>}
     </>}
-    {message && <p role="alert">{message}</p>}
+    {message && <p role="alert">{t(message)}</p>}
   </section>;
 }

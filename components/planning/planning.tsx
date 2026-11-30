@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "../../lib/i18n/client";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { dateAfter, eventDate } from "../../lib/events/contract";
@@ -11,22 +12,24 @@ import { PlanningDialog } from "./planning-dialog";
 import styles from "./planning.module.css";
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
-const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const hourHeight = 42;
 
 function Slot({ item, start, end, column, width, onOpen }: ReturnType<typeof intervalsForDay>[number] & { onOpen: () => void }) {
+  const t = useT();
   const position = {
     top: `${start / 14.4}%`, height: `${(end - start) / 14.4}%`,
     left: `${column / width * 100}%`, width: `${100 / width}%`,
   } satisfies CSSProperties;
   return <button type="button" className={styles.slot} style={position} data-category={item.category}
-    onClick={onOpen} aria-label={item.title + ", " + minuteLabel(start) + " à " + minuteLabel(end)}
+    onClick={onOpen} aria-label={t(`${item.title}, ${minuteLabel(start)} à ${minuteLabel(end)}`)}
     title={item.title + " · " + minuteLabel(start) + " – " + minuteLabel(end)}>
     <strong>{item.title}</strong><small>{minuteLabel(start)} – {minuteLabel(end)}</small>
   </button>;
 }
 
 export function Planning() {
+  const t = useT();
+  const dayFormat = new Intl.DateTimeFormat(t.formatLocale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const { planning } = useStudentSupport();
   const [day, setDay] = useState(today);
   const [now, setNow] = useState(today);
@@ -82,47 +85,47 @@ export function Planning() {
     return saved;
   }
 
-  const agendaTitle = "Semaine du " + eventDate(days[0]) + " au " + eventDate(days[6]);
+  const agendaTitle = t(`Semaine du ${eventDate(days[0], t.formatLocale)} au ${eventDate(days[6], t.formatLocale)}`);
   return <section id="planning" className={styles.planning} aria-labelledby="planning-title">
     <header className={styles.heading}>
-      <h2 id="planning-title"><CalendarDays size={26} aria-hidden="true" /> Mon planning</h2>
+      <h2 id="planning-title"><CalendarDays size={26} aria-hidden="true" /> {t("Mon planning")}</h2>
       <div className={styles.toolbar}>
-        <button type="button" disabled>Connexion Google Agenda (arrive bientôt)</button>
-        <button className={styles.primary} type="button" onClick={() => add()}><Plus size={18} aria-hidden="true" /> Ajouter un créneau</button>
+        <button type="button" disabled>{t("Connexion Google Agenda (arrive bientôt)")}</button>
+        <button className={styles.primary} type="button" onClick={() => add()}><Plus size={18} aria-hidden="true" /> {t("Ajouter un créneau")}</button>
       </div>
     </header>
     <PlanningChat showDate={setDay} />
     <div className={styles.controls}>
-      <div className={styles.toolbar} aria-label="Navigation du planning" role="group">
+      <div className={styles.toolbar} aria-label={t("Navigation du planning")} role="group">
         <button className={styles.weekButton} type="button" onClick={() => setDay((current) => dateAfter(current, -7))}>
-          <ChevronLeft size={18} aria-hidden="true" /> Semaine précédente
+          <ChevronLeft size={18} aria-hidden="true" /> {t("Semaine précédente")}
         </button>
         <button className={styles.weekButton} type="button" onClick={() => setDay((current) => dateAfter(current, 7))}>
-          Semaine suivante <ChevronRight size={18} aria-hidden="true" />
+          {t("Semaine suivante")} <ChevronRight size={18} aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => setDay(localToday())}>Aujourd’hui</button>
-        <label className={styles.jump}>Aller à une date<input type="date" value={day} onChange={(e) => { if (validDate(e.target.value)) setDay(e.target.value); }} /></label>
+        <button type="button" onClick={() => setDay(localToday())}>{t("Aujourd’hui")}</button>
+        <label className={styles.jump}>{t("Aller à une date")}<input type="date" value={day} onChange={(e) => { if (validDate(e.target.value)) setDay(e.target.value); }} /></label>
       </div>
       <p className={styles.week} aria-live="polite">{agendaTitle}</p>
     </div>
-    <div className={styles.scroll} ref={scroller} role="region" aria-label="Agenda hebdomadaire" tabIndex={0}>
+    <div className={styles.scroll} ref={scroller} role="region" aria-label={t("Agenda hebdomadaire")} tabIndex={0}>
       <div className={styles.grid} style={{ "--hour-height": hourHeight + "px" } as CSSProperties}>
         <div className={styles.corner} aria-hidden="true" />
         {days.map((date) => <div className={styles.day} data-today={date === now} key={date}>
-          <button type="button" onClick={() => add(date)} aria-label={"Ajouter un créneau le " + eventDate(date)}>
+          <button type="button" onClick={() => add(date)} aria-label={t(`Ajouter un créneau le ${eventDate(date, t.formatLocale)}`)}>
             <time dateTime={date}>{dayFormat.format(new Date(date))}</time><Plus size={14} aria-hidden="true" />
           </button>
         </div>)}
         <div className={styles.times} aria-hidden="true">{hours.map((hour) => <span key={hour}>{minuteLabel(hour * 60)}</span>)}</div>
         {days.map((date) => <div className={styles.dayColumn} data-date={date} key={date}>
           {hours.map((hour) => <button className={styles.hour} key={hour} type="button" tabIndex={-1}
-            aria-label={eventDate(date) + " à " + minuteLabel(hour * 60)} onClick={() => add(date, hour)} />)}
+            aria-label={t(`${eventDate(date, t.formatLocale)} à ${minuteLabel(hour * 60)}`)} onClick={() => add(date, hour)} />)}
           {intervalsForDay(entries, date).map((interval) => <Slot key={interval.item.id} {...interval}
             onOpen={() => setDraft({ fields: interval.item, item: interval.item })} />)}
         </div>)}
       </div>
     </div>
-    {draft && <PlanningDialog initial={draft.fields} heading={draft.item ? "Modifier le créneau" : "Ajouter au planning"}
+    {draft && <PlanningDialog initial={draft.fields} heading={draft.item ? t("Modifier le créneau") : t("Ajouter au planning")}
       dates={draft.item?.event?.dates} lockDetails={Boolean(draft.item?.event)} onSave={save} onCancel={() => setDraft(undefined)}
       onDelete={draft.item ? () => remove(draft.item!) : undefined} />}
   </section>;

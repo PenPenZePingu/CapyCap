@@ -1,4 +1,5 @@
 import "server-only";
+import { languageInstruction } from "../i18n/request";
 import { isRecord } from "../cappy-chat/contract";
 import { careerFields, careerOptions, profileFields, readCareerCriteria, type CareerCriteria, type ProfileField } from "./contract";
 import { isoDate } from "./dates";
@@ -23,7 +24,7 @@ export async function careerJson(system: string, context: unknown, signal: Abort
       signal: AbortSignal.any([signal, AbortSignal.timeout(14_000)]),
       body: JSON.stringify({ model, response_format: { type: "json_object" }, max_completion_tokens: maxTokens, temperature: 0,
         ...(model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low" } : {}),
-        messages: [{ role: "system", content: "Réponds uniquement avec un objet JSON valide, sans Markdown.\n" + system },
+        messages: [{ role: "system", content: "Réponds uniquement avec un objet JSON valide, sans Markdown.\n" + system + languageInstruction() },
           { role: "user", content: JSON.stringify(context) }] }),
     });
   } catch { throw new CareerError("Groq ne répond pas. Réessaie dans un instant."); }
@@ -54,6 +55,7 @@ export async function interpretCareer(question: string, criteria: CareerCriteria
       " et types (tableau), keywords (tableau de {text,required}), strict (tableau de clés), international et mobility (booléens). " +
       "Les autres valeurs sont des chaînes. Types et choix canoniques: " + JSON.stringify(careerOptions),
     "Ex: stages en analyse de données à Paris → search, criteria:{types:['Stage'],city:'Paris',keywords:[{text:'analyse de données',required:true}]}.",
+    "Les commandes peuvent être en anglais ou en français. Pour un marché francophone, adapte les mots-clés de métier à la langue habituelle des annonces sans traduire les noms propres ni changer le lieu demandé.",
     "position est le numéro de l’offre visible uniquement s’il est explicite. addTask renvoie title et date au format YYYY-MM-DD seulement si une année et un jour sont explicites. starTask et completeTask renvoient task, un fragment exact du nom demandé.",
     "Pour applications, indique inProgress:true si seules les candidatures en cours sont demandées. profile ouvre l’éditeur du profil. revise prépare une version plus concise de la lettre sélectionnée. N’annonce aucune exécution et ne fabrique aucune date.",
   ].join("\n"), { question, criteria }, signal);

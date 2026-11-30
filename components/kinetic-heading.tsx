@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "../lib/i18n/client";
 type KineticHeadingProps = {
   id: string;
   first: string;
@@ -6,10 +9,11 @@ type KineticHeadingProps = {
 };
 
 export function KineticHeading({ id, first, second, accessibleTitle }: KineticHeadingProps) {
+  const t = useT();
   return (
-    <h1 className="hero-title" id={id} aria-label={accessibleTitle}>
-      <span className="first-line">{first}</span>{" "}
-      <span className="second-line">{second}</span>
+    <h1 className="hero-title" id={id} aria-label={t(accessibleTitle)}>
+      <span className="first-line">{t(first)}</span>{" "}
+      <span className="second-line">{t(second)}</span>
     </h1>
   );
 }

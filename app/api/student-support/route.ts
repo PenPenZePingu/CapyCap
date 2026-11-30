@@ -1,3 +1,4 @@
+import { withLocale, localizeApiMessage } from "../../../lib/i18n/request";
 import { isRecord } from "../../../lib/cappy-chat/contract";
 import { cleanText, researchRights, researchShopping, SupportError } from "../../../lib/student-support/research";
 import { stores, type ShoppingRequest } from "../../../lib/student-support/research-contract";
@@ -9,7 +10,7 @@ let nextWindow = 0;
 let total = 0;
 
 function json(value: unknown, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
+  return Response.json(localizeApiMessage(value), { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
 async function readBody(request: Request) {
@@ -63,7 +64,7 @@ function shopping(input: Record<string, unknown>): ShoppingRequest {
   };
 }
 
-export async function POST(request: Request) {
+export const POST = withLocale(async function(request: Request) {
   const origin = request.headers.get("origin");
   const url = new URL(request.url);
   const host = request.headers.get("host");
@@ -90,4 +91,4 @@ export async function POST(request: Request) {
     return error instanceof SupportError ? json({ error: error.message }, error.status) :
       json({ error: "La recherche est momentanément indisponible. Tu peux réessayer." }, 502);
   }
-}
+});

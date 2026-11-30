@@ -57,4 +57,4 @@ export function eventMatches(event: EventListing, criteria: EventCriteria, now =
     (cap === null || (event.cents !== undefined && event.cents <= cap));
 }
 
-export const eventDate = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(value));
+export const eventDate = (value: string, locale = "fr-FR") => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(value));

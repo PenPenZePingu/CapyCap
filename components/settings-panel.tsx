@@ -1,4 +1,6 @@
 "use client";
+import { useLanguage, useT } from "../lib/i18n/client";
+
 
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, ChevronRight, FileText, HardDrive, Heart, Mail, Palette, Settings, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -74,15 +76,18 @@ function Switch({ id, checked, onChange }: { id: string; checked: boolean; onCha
 }
 
 function PreferenceRow({ entry }: { entry: (typeof preferences)[number] }) {
+  const t = useT();
   const id = useId();
   const enabled = usePreference(entry.key);
   return <label className="settings-row">
-    <span><strong id={id}>{entry.title}</strong><small>{entry.description}</small></span>
+    <span><strong id={id}>{t(entry.title)}</strong><small>{t(entry.description)}</small></span>
     <Switch id={id} checked={enabled} onChange={(value) => writePreference(entry.key, value)} />
   </label>;
 }
 
 function SettingsDialog({ close, canvaOutcome }: { close: () => void; canvaOutcome?: string }) {
+  const t = useT();
+  const { locale, changeLocale } = useLanguage();
   const [page, setPage] = useState<Page>(canvaOutcome ? "canva" : "general");
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -112,56 +117,60 @@ function SettingsDialog({ close, canvaOutcome }: { close: () => void; canvaOutco
     onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}>
     <div className="settings-layout">
       <header className="settings-header">
-        <div className="settings-brand"><Settings size={22} aria-hidden="true" /><span id="settings-title">Paramètres</span></div>
-        <button type="button" className="settings-close" aria-label="Fermer les paramètres" onClick={close}><X size={22} aria-hidden="true" /></button>
+        <div className="settings-brand"><Settings size={22} aria-hidden="true" /><span id="settings-title">{t("Paramètres")}</span></div>
+        <button type="button" className="settings-close" aria-label={t("Fermer les paramètres")} onClick={close}><X size={22} aria-hidden="true" /></button>
       </header>
-      <nav className="settings-navigation" aria-label="Navigation des paramètres">
+      <nav className="settings-navigation" aria-label={t("Navigation des paramètres")}>
         <button type="button" aria-current={page === "general" ? "page" : undefined} onClick={() => setPage("general")}>
-          <SlidersHorizontal size={19} aria-hidden="true" /> Préférences
-        </button>
+          <SlidersHorizontal size={19} aria-hidden="true" />{t(" Préférences")}</button>
         <button type="button" aria-current={page === "applications" || service ? "page" : undefined} onClick={() => setPage("applications")}>
-          <HardDrive size={19} aria-hidden="true" /> Applications connectées
-        </button>
+          <HardDrive size={19} aria-hidden="true" />{t(" Applications connectées")}</button>
         <button type="button" aria-current={page === "favorites" ? "page" : undefined} onClick={() => setPage("favorites")}>
-          <Heart size={19} aria-hidden="true" /> Mes favoris
-        </button>
+          <Heart size={19} aria-hidden="true" />{t(" Mes favoris")}</button>
         <button type="button" aria-current={page === "documents" ? "page" : undefined} onClick={() => setPage("documents")}>
-          <FileText size={19} aria-hidden="true" /> Mes documents
-        </button>
+          <FileText size={19} aria-hidden="true" />{t(" Mes documents")}</button>
       </nav>
       <section className="settings-content" ref={content} aria-labelledby="settings-section-title">
         <div className="settings-inner">
           {service && <button type="button" className="settings-back" onClick={() => setPage("applications")}>
-            <ArrowLeft size={18} aria-hidden="true" /> Applications connectées
-          </button>}
-          <h2 id="settings-section-title" ref={heading} tabIndex={-1}>{Icon && <Icon size={28} aria-hidden="true" />} {title}</h2>
+            <ArrowLeft size={18} aria-hidden="true" />{t(" Applications connectées")}</button>}
+          <h2 id="settings-section-title" ref={heading} tabIndex={-1}>{Icon && <Icon size={28} aria-hidden="true" />} {t(title)}</h2>
           {page === "favorites" && <SettingsFavorites close={close} />}
           {page === "documents" && <SettingsDocuments close={close} />}
           {page === "general" && <>
-            <p className="settings-lead">Tes choix s’appliquent à CappyCap sur ce navigateur.</p>
-            <div className="settings-card">{preferences.map((entry) => <PreferenceRow key={entry.key} entry={entry} />)}</div>
+            <p className="settings-lead">{t("Tes choix s’appliquent à CappyCap sur ce navigateur.")}</p>
+            <div className="settings-card">
+              <label className="settings-row">
+                <span><strong>{t("Langue de l’application")}</strong></span>
+                <select value={locale} onChange={(event) => changeLocale(event.currentTarget.value === "fr" ? "fr" : "en")}>
+                  <option value="en" lang="en">English</option>
+                  <option value="fr" lang="fr">Français</option>
+                </select>
+              </label>
+              {preferences.map((entry) => <PreferenceRow key={entry.key} entry={entry} />)}
+            </div>
           </>}
           {page === "applications" && <>
-            <p className="settings-lead">Consulte les accès proposés pour chaque service.</p>
+            <p className="settings-lead">{t("Consulte les accès proposés pour chaque service.")}</p>
             <div className="settings-card">{Object.entries(services).map(([id, entry]) => (
               <button type="button" className="settings-row settings-service" key={id} onClick={() => setPage(id as Service)}>
                 <span className="settings-service-icon"><entry.icon size={21} aria-hidden="true" /></span>
-                <span><strong>{entry.name}</strong><small>{id === "canva" ? "Accès propriétaire" : "Intégration indisponible"}</small></span>
+                <span><strong>{t(entry.name)}</strong><small>{t(id === "canva" ? "Accès propriétaire" : "Intégration indisponible")}</small></span>
                 <ChevronRight size={19} aria-hidden="true" />
               </button>
             ))}</div>
           </>}
           {service && <>
-            <p className="settings-lead">{service.purpose}</p>
+            <p className="settings-lead">{t(service.purpose)}</p>
             {page === "canva" ? <CanvaSettings outcome={canvaOutcome} /> : <div className="settings-card settings-account">
-              <div><strong>Intégration indisponible</strong><p>La connexion requiert un compte CappyCap et un stockage sécurisé des autorisations côté serveur.</p></div>
-              <button className="settings-connect" type="button" disabled>Connecter <ArrowRight size={17} aria-hidden="true" /></button>
+              <div><strong>{t("Intégration indisponible")}</strong><p>{t("La connexion requiert un compte CappyCap et un stockage sécurisé des autorisations côté serveur.")}</p></div>
+              <button className="settings-connect" type="button" disabled>{t("Connecter ")}<ArrowRight size={17} aria-hidden="true" /></button>
             </div>}
-            {page !== "canva" && <><h3>Autorisations</h3>
+            {page !== "canva" && <><h3>{t("Autorisations")}</h3>
             <div className="settings-card">{service.permissions.map(([name, description, scope]) => (
               <label className="settings-row" key={name}>
-                <span><strong>{name}</strong><small>{description}</small>{scope && <code>{scope}</code>}</span>
-                <input className="settings-switch" type="checkbox" role="switch" aria-label={name} checked={false} disabled />
+                <span><strong>{t(name)}</strong><small>{t(description)}</small>{scope && <code>{t(scope)}</code>}</span>
+                <input className="settings-switch" type="checkbox" role="switch" aria-label={t(name)} checked={false} disabled />
               </label>
             ))}</div></>}
           </>}
@@ -172,6 +181,7 @@ function SettingsDialog({ close, canvaOutcome }: { close: () => void; canvaOutco
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const animated = useDecorativeMotion();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -191,7 +201,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return <SettingsContext.Provider value={(button) => { trigger.current = button; setOutcome(undefined); setOpen(true); }}>
-    <div className="app-shell" data-animations={animated ? "on" : "off"}>{children}</div>
+    <div className="app-shell" data-animations={animated ? "on" : "off"}>{t(children)}</div>
     <AnimatePresence onExitComplete={() => {
       const target = trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLButtonElement>(".settings-trigger");
       target?.focus({ preventScroll: true });
@@ -202,9 +212,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 }
 
 export function SettingsButton({ label = "Paramètres", iconOnly = false }: { label?: string; iconOnly?: boolean }) {
+  const t = useT();
   const show = useContext(SettingsContext);
-  return <button type="button" className={iconOnly ? "settings-trigger icon-button" : undefined} aria-label={label}
+  return <button type="button" className={iconOnly ? "settings-trigger icon-button" : undefined} aria-label={t(label)}
     aria-haspopup="dialog" onClick={(event) => show?.(event.currentTarget)}>
-    <Settings size={19} aria-hidden="true" />{!iconOnly && <> {label}</>}
+    <Settings size={19} aria-hidden="true" />{!iconOnly && <> {t(label)}</>}
   </button>;
 }

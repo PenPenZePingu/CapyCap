@@ -1,3 +1,4 @@
+import { withLocale, localizeApiMessage } from "../../../lib/i18n/request";
 import { isRecord } from "../../../lib/cappy-chat/contract";
 import { readCareerCriteria } from "../../../lib/career/contract";
 import { interpretCareer, proposeProfile, selectDocumentFacts } from "../../../lib/career/assistant";
@@ -22,7 +23,7 @@ function allowed(request: Request) {
   return true;
 }
 function json(value: unknown, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+  return Response.json(localizeApiMessage(value), { status, headers: { "Cache-Control": "no-store" } });
 }
 async function boundedBody(request: Request) {
   const reader = request.body?.getReader();
@@ -40,7 +41,7 @@ async function boundedBody(request: Request) {
   } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
 }
 
-export async function POST(request: Request) {
+export const POST = withLocale(async function(request: Request) {
   const origin = request.headers.get("origin");
   const name = process.env.CODESPACE_NAME, domain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
   if (!origin || request.headers.get("sec-fetch-site") === "cross-site" ||
@@ -79,4 +80,4 @@ export async function POST(request: Request) {
     if (error instanceof SyntaxError) return json({ message: "Requête illisible." }, 400);
     return json({ message: "Le service carrière est momentanément indisponible." }, 502);
   }
-}
+});

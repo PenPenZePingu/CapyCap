@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
+import { getT } from "../lib/i18n/server";
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const t = await getT();
   return {
     name: "CappyCap",
     short_name: "CappyCap",
-    description: "Ton tableau de bord étudiant.",
-    lang: "fr",
+    description: t("Ton tableau de bord étudiant."),
+    lang: t.locale,
     start_url: "/",
     scope: "/",
     display: "standalone",

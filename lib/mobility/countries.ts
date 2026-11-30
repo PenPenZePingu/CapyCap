@@ -1,3 +1,5 @@
+import type { Locale } from "../i18n/locale";
+
 const countryCodes = `
 AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ
 BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
@@ -21,9 +23,20 @@ export function isCountryCode(value: unknown): value is string {
   return typeof value === "string" && validCodes.has(value);
 }
 
-export function getCountries(): CountryOption[] {
-  const names = new Intl.DisplayNames(["fr"], { type: "region" });
+export function getCountries(locale: Locale = "fr"): CountryOption[] {
+  const names = new Intl.DisplayNames(locale, { type: "region" });
   return countryCodes
     .map((code) => ({ code, label: names.of(code) ?? code }))
-    .sort((a, b) => a.label.localeCompare(b.label, "fr"));
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
+}
+
+const criteriaCountries = { fr: getCountries("fr"), en: getCountries("en") };
+const canonicalCountry = new Map(criteriaCountries.fr.map(({ code, label }) => [code, label]));
+
+export function countrySuggestions(locale: Locale) {
+  return criteriaCountries[locale].map(({ code, label }) => ({
+    label,
+    value: canonicalCountry.get(code) ?? label,
+    hint: code,
+  }));
 }

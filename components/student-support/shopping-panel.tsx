@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { useState } from "react";
 import { baseCategories, money, moneyCents, purchasePriceLabel, today, type Operation } from "../../lib/student-support/budget";
@@ -19,6 +21,7 @@ const prompts: Record<string, string> = {
 };
 
 export function ShoppingPanel({ openBudget }: { openBudget: () => void }) {
+  const t = useT();
   const { profile, categories, entries } = useStudentSupport();
   const availableCategories = [...new Set([...baseCategories, ...categories])];
   const lookup = useSupportResearch<ShoppingResult>();
@@ -73,12 +76,12 @@ export function ShoppingPanel({ openBudget }: { openBudget: () => void }) {
 
   return <div className={styles.stack}>
     <section className={styles.panel}>
-      <h2>Conseils d’achat</h2>
-      <div className={styles.switch} role="group" aria-label="Catégorie d’achat">
+      <h2>{t("Conseils d’achat")}</h2>
+      <div className={styles.switch} role="group" aria-label={t("Catégorie d’achat")}>
         {availableCategories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => {
           setCategory(name);
           setError("");
-        }}>{name}</button>)}
+        }}>{t(name)}</button>)}
       </div>
       <form className={styles.stack} onSubmit={(event) => {
         event.preventDefault();
@@ -99,71 +102,69 @@ export function ShoppingPanel({ openBudget }: { openBudget: () => void }) {
           website: websites[categoryKey] ?? "" });
       }}>
         <div className={styles.fields}>
-          <label>Commune<input required value={city ?? profile.city} onChange={(e) => setCity(e.target.value)} maxLength={70} /></label>
-          <label>Code postal<input inputMode="numeric" pattern="[0-9]{5}" maxLength={5} value={postcode ?? profile.postcode} onChange={(e) => setPostcode(e.target.value)} /></label>
+          <label>{t("Commune")}<input required value={city ?? profile.city} onChange={(e) => setCity(e.target.value)} maxLength={70} /></label>
+          <label>{t("Code postal")}<input inputMode="numeric" pattern="[0-9]{5}" maxLength={5} value={postcode ?? profile.postcode} onChange={(e) => setPostcode(e.target.value)} /></label>
           {groceries && <>
-            <label>Régime alimentaire<select value={diet} onChange={(e) => setDiet(e.target.value)}>
-              <option value="">Sans préférence</option><option>Végétarien</option><option>Végétalien</option><option>Pescétarien</option>
+            <label>{t("Régime alimentaire")}<select value={diet} onChange={(e) => setDiet(e.target.value)}>
+              <option value="">{t("Sans préférence")}</option><option>{t("Végétarien")}</option><option>{t("Végétalien")}</option><option>{t("Pescétarien")}</option>
             </select></label>
-            <label>Nombre de jours<input type="number" min={1} max={14} required value={days || ""} onChange={(e) => setDays(Number(e.target.value))} /></label>
-            <label>Nombre de personnes<input type="number" min={1} max={12} required value={people || ""} onChange={(e) => setPeople(Number(e.target.value))} /></label>
+            <label>{t("Nombre de jours")}<input type="number" min={1} max={14} required value={days || ""} onChange={(e) => setDays(Number(e.target.value))} /></label>
+            <label>{t("Nombre de personnes")}<input type="number" min={1} max={12} required value={people || ""} onChange={(e) => setPeople(Number(e.target.value))} /></label>
           </>}
-          <label>Plafond (€)<input inputMode="decimal" value={caps[categoryKey] ?? ""} onChange={(e) => setCaps({ ...caps, [categoryKey]: e.target.value })} placeholder="Facultatif" /></label>
+          <label>{t("Plafond (€)")}<input inputMode="decimal" value={caps[categoryKey] ?? ""} onChange={(e) => setCaps({ ...caps, [categoryKey]: e.target.value })} placeholder={t("Facultatif")} /></label>
         </div>
-        <label>{groceries ? "Recette, menu ou besoin" : laundry ? "Lavage ou séchage souhaité" : "Qu’est-ce que tu recherches ?"}
+        <label>{t(groceries ? "Recette, menu ou besoin" : laundry ? "Lavage ou séchage souhaité" : "Qu’est-ce que tu recherches ?")}
           <textarea rows={3} required maxLength={450} value={requests[categoryKey] ?? ""} onChange={(e) => setRequests({ ...requests, [categoryKey]: e.target.value })}
-            placeholder={Object.hasOwn(prompts, category) ? prompts[category] : "Décris l’achat, la quantité ou la prestation souhaitée…"} />
+            placeholder={t(Object.hasOwn(prompts, category) ? prompts[category] : "Décris l’achat, la quantité ou la prestation souhaitée…")} />
         </label>
-        {groceries && <details className={styles.sources}><summary>Choisir mes enseignes</summary>
-          <p>Si tu cites tes enseignes préférées, la recherche se limite à leurs sites et au site facultatif compatible.</p>
-          <div className={styles.fields}>{names.map((name) => <label key={name}>{name}
+        {groceries && <details className={styles.sources}><summary>{t("Choisir mes enseignes")}</summary>
+          <p>{t("Si tu cites tes enseignes préférées, la recherche se limite à leurs sites et au site facultatif compatible.")}</p>
+          <div className={styles.fields}>{names.map((name) => <label key={name}>{t(name)}
             <select value={choices[name] ?? ""} onChange={(e) => setChoices({ ...choices, [name]: e.target.value })}>
-              <option value="">Indifférent</option><option value="prefer">Rechercher ici</option><option value="exclude">Exclure</option>
+              <option value="">{t("Indifférent")}</option><option value="prefer">{t("Rechercher ici")}</option><option value="exclude">{t("Exclure")}</option>
             </select>
           </label>)}</div>
         </details>}
-        <label>{groceries ? "Site officiel d’un magasin (facultatif)" : laundry ? "Site officiel d’une laverie (facultatif)" : "Site du vendeur ou du prestataire (facultatif)"}
+        <label>{t(groceries ? "Site officiel d’un magasin (facultatif)" : laundry ? "Site officiel d’une laverie (facultatif)" : "Site du vendeur ou du prestataire (facultatif)")}
           <input type="url" maxLength={280} placeholder="https://…" value={websites[categoryKey] ?? ""} onChange={(e) => setWebsites({ ...websites, [categoryKey]: e.target.value })} />
         </label>
-        <button className={styles.primary} type="submit" disabled={lookup.busy}>{lookup.busy ? "Recherche des tarifs…" : groceries ? "Préparer mes courses" : laundry ? "Comparer les laveries" : "Chercher des prix"}</button>
+        <button className={styles.primary} type="submit" disabled={lookup.busy}>{t(lookup.busy ? "Recherche des tarifs…" : groceries ? "Préparer mes courses" : laundry ? "Comparer les laveries" : "Chercher des prix")}</button>
       </form>
-      {(error || (last?.category === category && lookup.error)) && <p className={styles.notice} role="alert">{error || lookup.error}</p>}
+      {(error || (last?.category === category && lookup.error)) && <p className={styles.notice} role="alert">{t(error || lookup.error)}</p>}
     </section>
-    {result && <section className={styles.panel} aria-label="Résultats de la recherche d’achat">
-      <h2>{groceries ? "Ta liste de courses" : laundry ? "Tarifs de laverie" : "Propositions · " + category}</h2>
-      {result.notice && <p className={styles.notice}>{result.notice}</p>}
-      {result.menus.length > 0 && <details className={styles.sources} open><summary>Idées de repas</summary>
-        <ul>{result.menus.map((item, index) => <li key={index}>{item}</li>)}</ul>
+    {result && <section className={styles.panel} aria-label={t("Résultats de la recherche d’achat")}>
+      <h2>{t(groceries ? "Ta liste de courses" : laundry ? "Tarifs de laverie" : "Propositions · " + category)}</h2>
+      {result.notice && <p className={styles.notice}>{t(result.notice)}</p>}
+      {result.menus.length > 0 && <details className={styles.sources} open><summary>{t("Idées de repas")}</summary>
+        <ul>{result.menus.map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
       </details>}
       <div className={styles.grid}>{result.lines.map((line, index) => {
         const source = line.source ? result.sources[line.source - 1] : undefined;
         const entry = pricedByIndex.get(index);
         const saved = Boolean(entry && savedIds.has(entry.id));
         return <article className={styles.tile} key={index}>
-          <span className={styles.tag}>{line.kind === "missing" ? "Tarif non trouvé" : purchasePriceLabel(line.kind)}</span>
-          <h3>{line.label}</h3>
-          <p>{line.quantity}{line.cents !== undefined && <> · <strong>{money(line.cents)}</strong></>}</p>
-          {line.detail && <p>{line.detail}</p>}
-          {source && <a href={source.url} target="_blank" rel="noopener noreferrer">{line.merchant ?? source.domain}</a>}
-          {saved ? <p>Ajouté au budget</p> : entry && <label className={styles.check}>
-            <input type="checkbox" aria-label={"Sélectionner " + line.label} checked={isSelected(entry.id)}
-              onChange={(e) => setSelected({ ...selected, [entry.id]: e.target.checked })} /> Inclure au budget
-          </label>}
+          <span className={styles.tag}>{t(line.kind === "missing" ? "Tarif non trouvé" : purchasePriceLabel(line.kind))}</span>
+          <h3>{t(line.label)}</h3>
+          <p>{t(line.quantity)}{line.cents !== undefined && <> · <strong>{t(money(line.cents, t.locale))}</strong></>}</p>
+          {line.detail && <p>{t(line.detail)}</p>}
+          {source && <a href={source.url} target="_blank" rel="noopener noreferrer">{t(line.merchant ?? source.domain)}</a>}
+          {saved ? <p>{t("Ajouté au budget")}</p> : entry && <label className={styles.check}>
+            <input type="checkbox" aria-label={t("Sélectionner " + line.label)} checked={isSelected(entry.id)}
+              onChange={(e) => setSelected({ ...selected, [entry.id]: e.target.checked })} />{t(" Inclure au budget")}</label>}
         </article>;
       })}</div>
-      {missing > 0 && <p>{missing} proposition{missing > 1 ? "s" : ""} sans montant à importer.</p>}
-      {groceries && result.lines.length > 0 && <p>Les prix et disponibilités peuvent varier selon le magasin ou le mode de retrait.</p>}
+      {missing > 0 && <p>{t(missing)}{t(" proposition")}{t(missing > 1 ? "s" : "")}{t(" sans montant à importer.")}</p>}
+      {groceries && result.lines.length > 0 && <p>{t("Les prix et disponibilités peuvent varier selon le magasin ou le mode de retrait.")}</p>}
       {priced.length > 0 && <div className={styles.row}>
-        {picked.length > 0 && <p><strong>Sélection · {money(total)}</strong>
-          {last?.budget && <> · Plafond {money(last.budget)}{total > last.budget ? " dépassé" : ""}</>}
+        {picked.length > 0 && <p><strong>{t("Sélection · ")}{t(money(total, t.locale))}</strong>
+          {last?.budget && <>{t(" · Plafond ")}{t(money(last.budget, t.locale))}{t(total > last.budget ? " dépassé" : "")}</>}
         </p>}
-        {priced.some(({ entry }) => !savedIds.has(entry.id)) && <button className={styles.primary} type="button" disabled={!picked.length} onClick={addPurchases}>
-          Ajouter la sélection au budget{picked.length > 0 ? " (" + picked.length + ")" : ""}
+        {priced.some(({ entry }) => !savedIds.has(entry.id)) && <button className={styles.primary} type="button" disabled={!picked.length} onClick={addPurchases}>{t("Ajouter la sélection au budget")}{t(picked.length > 0 ? " (" + picked.length + ")" : "")}
         </button>}
-        {priced.some(({ entry }) => savedIds.has(entry.id)) && <button type="button" onClick={openBudget}>Voir mon budget</button>}
+        {priced.some(({ entry }) => savedIds.has(entry.id)) && <button type="button" onClick={openBudget}>{t("Voir mon budget")}</button>}
       </div>}
-      {importError && <p className={styles.notice} role="alert">{importError}</p>}
-      <p role="status">{status}</p>
+      {importError && <p className={styles.notice} role="alert">{t(importError)}</p>}
+      <p role="status">{t(status)}</p>
       <SourceLinks sources={result.sources} checkedAt={result.checkedAt} />
     </section>}
   </div>;
