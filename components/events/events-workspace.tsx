@@ -2,11 +2,14 @@
 
 import { CalendarDays, Search, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { watchApi, watchEvent, WatchRequestError, answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
+import { watchApi, watchEvent, WatchRequestError, answerWatchChat, watchCommand, type WatchChatState } from "../../lib/career/watch-client";
 import { defaultWatchFrequency, watchFrequencies, watchFrequencyLabel, type WatchFrequency, type WatchView } from "../../lib/career/watch-contract";
 import { setEventFlag } from "../../lib/events/attendance";
 import { eventCriteriaFromChat, EventRequestError, readEventResults, searchEventList } from "../../lib/events/client";
 import { eventTypes, readEventCriteria, type EventCriteria, type EventListing, type EventResults } from "../../lib/events/contract";
+import { answerPlanningChat } from "../../lib/planning/chat-client";
+import { eventDates, eventDraft, planningId, type PlanningDraft } from "../../lib/planning/contract";
+import { PlanningDialog } from "../planning/planning-dialog";
 import { updateSupport, useStudentSupport } from "../../lib/student-support/store";
 import { SearchModeSwitch, type SearchMode } from "../search-mode-switch";
 import { SettingsButton } from "../settings-panel";
@@ -38,7 +41,8 @@ function failureMessage(error: unknown) {
 }
 
 export function EventsWorkspace() {
-  const { events } = useStudentSupport();
+  const { events, planning } = useStudentSupport();
+  const [planningEvent, setPlanningEvent] = useState<EventListing>();
   const [searchMode, setSearchMode] = useState<SearchMode>("manual");
   const [resultMode, setResultMode] = useState<SearchMode>("manual");
   const [manual, setManual] = useState<EventCriteria>(empty);
@@ -128,13 +132,10 @@ export function EventsWorkspace() {
     const criteria = readEventCriteria(searchMode === "manual" ? manual : watchCriteria);
     if (!criteria) { setMessage("Vérifie la ville, la période et le prix maximum."); return; }
     if (searchMode === "manual") void run("search", (signal) => search(criteria, signal));
-    else void run("watch", async (signal) => {
-      const next = await watchApi<EventWatch>({ action: "start", criteria, frequency }, "", signal, "events");
-      setWatch(next);
+    else {
       setWatchCriteria(criteria);
-      setResultMode("watch");
-      window.dispatchEvent(new Event(watchEvent));
-    });
+      mutateWatch({ action: "start", criteria, frequency });
+    }
   }
 
   function mutateWatch(action: object) {
@@ -143,11 +144,9 @@ export function EventsWorkspace() {
       setWatch(view);
       setFrequency(view.frequency);
       window.dispatchEvent(new Event(watchEvent));
+      if (view.outcome) setResultMode("watch");
       if (view.outcome === "busy" || view.outcome === "early") setMessage("Une recherche est déjà en cours ou vient de se terminer.");
-      if (view.outcome === "done") {
-        setResultMode("watch");
-        setMessage(view.runs[0]?.notice ?? "Recherche terminée.");
-      }
+      if (view.outcome === "done") setMessage(view.runs[0]?.notice ?? "Recherche terminée.");
     });
   }
 
@@ -158,6 +157,8 @@ export function EventsWorkspace() {
     setQuestion("");
     setReply("");
     void run("chat", async (signal) => {
+      const planning = !watchCommand(text) && await answerPlanningChat(text, { signal });
+      if (planning) { setReply(planning.text); return; }
       const watchReply = await answerWatchChat(text, watchChat.current, { kind: "events", events: watchCriteria.city ? watchCriteria : manual, signal });
       if (watchReply) {
         setReply(watchReply);
@@ -198,20 +199,42 @@ export function EventsWorkspace() {
   }
 
   function changeSaved(listing: EventListing, flag: "favorite" | "attending", value: boolean) {
-    let budgetAdded = false;
+    if (flag === "attending" && value) { setPlanningEvent(listing); return; }
     let budgetRemoved = false;
     const saved = updateSupport((state) => {
       const next = setEventFlag(state, listing, flag, value);
-      budgetAdded = next.entries.length > state.entries.length;
       budgetRemoved = next.entries.length < state.entries.length;
-      return next;
+      if (flag !== "attending") return next;
+      const remaining = { ...next.planning };
+      delete remaining[planningId(listing.id)];
+      return { ...next, planning: remaining };
     });
     setSavedNotice(!saved ? "Impossible d’enregistrer la modification." :
-      budgetAdded ? "Billet ajouté à ton budget comme dépense prévue." :
-      budgetRemoved ? "Dépense prévue retirée du budget." :
-      flag === "attending" && value && listing.cents === undefined ? "Participation notée. Le tarif reste à confirmer." :
-      flag === "attending" ? value ? "Participation notée." : "Participation retirée." :
+      flag === "attending" ? budgetRemoved ? "Participation, créneau et dépense prévue retirés." : "Participation retirée du planning." :
       value ? "Événement ajouté aux favoris." : "Événement retiré des favoris.");
+  }
+
+  function saveParticipation(listing: EventListing, fields: PlanningDraft) {
+    const id = planningId(listing.id);
+    const dates = planning[id]?.event?.dates ?? eventDates(listing);
+    let added = false;
+    const saved = updateSupport((state) => {
+      const priorDate = state.planning[id]?.startDate ?? state.events[listing.id]?.listing.start;
+      const next = state.events[listing.id]?.attending
+        ? state : setEventFlag(state, listing, "attending", true, fields.startDate);
+      added = next.entries.length > state.entries.length;
+      return {
+        ...next,
+        planning: { ...next.planning, [id]: { ...fields, id, event: { id: listing.id, dates } } },
+        entries: next.entries.map((entry) => entry.id === id && entry.planned && entry.date === priorDate
+          ? { ...entry, date: fields.startDate } : entry),
+      };
+    });
+    if (saved) {
+      setPlanningEvent(undefined);
+      setSavedNotice(added ? "Créneau ajouté au planning et billet ajouté au budget." : "Créneau enregistré dans ton planning.");
+    }
+    return saved;
   }
 
   function loadMore() {
@@ -243,7 +266,11 @@ export function EventsWorkspace() {
                 mutateWatch({ action: "start", criteria, frequency });
               }
             }} /> Veille active</label>
-          <button type="button" onClick={() => mutateWatch({ action: "run" })} disabled={Boolean(busy) || !watch.active}>Chercher maintenant</button>
+          <button type="button" onClick={() => {
+            const criteria = readEventCriteria(watchCriteria);
+            if (!criteria) { setMessage("Vérifie les critères de la veille."); return; }
+            mutateWatch({ action: "run", criteria });
+          }} disabled={Boolean(busy) || !watch.active}>Chercher maintenant</button>
         </div>}
         {watch && !watch.configured && <p>Les recherches automatiques nécessitent le déclencheur serveur. Tu peux lancer une recherche ici.</p>}
       </>}
@@ -285,8 +312,13 @@ export function EventsWorkspace() {
         <button type="button" disabled={Boolean(busy)} onClick={() => mutateWatch({ action: "seen", snapshot: watch?.snapshot })}>Marquer l’activité comme vue</button>
       </div>}
       {displayed.length > 0 ? <div className={styles.gallery}>
-        {displayed.map((item) => <EventCard key={item.id} item={item} saved={events[item.id]} onChange={changeSaved} />)}
-      </div> : <p>{resultMode === "manual" && !result ? "Lance une recherche pour afficher les événements." : "Aucun événement confirmé pour le moment."}</p>}
+        {displayed.map((item) => <EventCard key={item.id} item={item} saved={events[item.id]} slot={planning[planningId(item.id)]} onChange={changeSaved} onPlan={setPlanningEvent} />)}
+      </div> : !watchProblem || resultMode === "manual" ? <p>{resultMode === "manual"
+        ? result ? "Aucun événement confirmé pour ces critères." : "Lance une recherche pour afficher les événements."
+        : busy ? "Recherche de la veille en cours…"
+          : watch?.runs[0]?.notice ?? (watch?.runs.length ? "La dernière recherche n’a confirmé aucun événement."
+            : watch?.active ? "La veille attend sa première recherche. Clique sur « Chercher maintenant »."
+              : "Active la veille pour lancer une première recherche.")}</p> : null}
       {resultMode === "watch" && watch && watch.offers.length < watch.offerCount &&
         <button type="button" disabled={Boolean(busy)} onClick={loadMore}>Voir plus de résultats</button>}
       {resultMode === "watch" && Boolean(watch?.runs.length) && <details><summary>Activité récente</summary>
@@ -297,9 +329,14 @@ export function EventsWorkspace() {
     <section className={styles.panel} id="events-saved" aria-labelledby="events-saved-title">
       <h2 id="events-saved-title">Mes favoris et participations</h2>
       {stored.length ? <div className={styles.gallery}>
-        {stored.map((item) => <EventCard key={item.listing.id} item={item.listing} saved={item} onChange={changeSaved} anchor />)}
+        {stored.map((item) => <EventCard key={item.listing.id} item={item.listing} saved={item} slot={planning[planningId(item.listing.id)]} onChange={changeSaved} onPlan={setPlanningEvent} anchor />)}
       </div> : <p>Les événements que tu enregistres ou auxquels tu comptes participer apparaissent ici.</p>}
     </section>
+    {planningEvent && <PlanningDialog
+      initial={planning[planningId(planningEvent.id)] ?? eventDraft(planningEvent)}
+      dates={planning[planningId(planningEvent.id)]?.event?.dates ?? eventDates(planningEvent)}
+      heading="Ajouter l’événement au planning" lockDetails
+      onSave={(fields) => saveParticipation(planningEvent, fields)} onCancel={() => setPlanningEvent(undefined)} />}
     <div role="status" className={eventStyles.feedback}>{savedNotice}</div>
   </div>;
 }

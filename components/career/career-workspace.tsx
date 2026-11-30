@@ -9,6 +9,7 @@ import { ongoingCareerStatuses, readCareerCriteria, type CareerCriteria, type Ca
 import { describeDeadline, dueGroup, extractDeadline, normalizeText } from "../../lib/career/dates";
 import { shortenLetter } from "../../lib/career/document";
 import { includesTerm, matchOpportunity } from "../../lib/career/matching";
+import { answerPlanningChat } from "../../lib/planning/chat-client";
 import { answerWatchChat, watchCommand, type WatchChatState } from "../../lib/career/watch-client";
 import { useWorkspace } from "../../lib/personal/use-workspace";
 import { favoriteKey, patchTask, saveDocument, saveOpportunity, saveTask, setFavorite,
@@ -138,6 +139,12 @@ export function CareerWorkspace({ initial = "explorer" }: { initial?: Tab }) {
     const command = question.trim();
     if (!command || (!watchCommand(command) && !awaitingWatch && !consent)) return;
     await run(async () => {
+      const planning = consent && !watchCommand(command) && await answerPlanningChat(command);
+      if (planning) {
+        setQuestion("");
+        setTurns((items) => [...items.slice(-7), { question: command, text: planning.text }]);
+        return;
+      }
       const watchReply = await answerWatchChat(command, watchChat.current, { kind: "career", career: criteria });
       setAwaitingWatch(Boolean(watchChat.current.pending));
       if (watchReply) {

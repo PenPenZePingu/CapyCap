@@ -1,5 +1,7 @@
 "use client";
 
+import { answerPlanningChat } from "../../lib/planning/chat-client";
+import { ChatReplyText } from "../chat-reply-text";
 import { useState, type FormEvent } from "react";
 import { aids, occupations, type AidProfile } from "../../lib/student-support/aids";
 import { money, totals } from "../../lib/student-support/budget";
@@ -127,23 +129,42 @@ export function RightsPanel() {
   const [question, setQuestion] = useState("");
   const [includeProfile, setIncludeProfile] = useState(false);
   const research = useSupportResearch<LegalResult>();
+  const [planningReply, setPlanningReply] = useState("");
+  const [planningBusy, setPlanningBusy] = useState(false);
+
+  async function askPlanningOrRights() {
+    const text = question.trim();
+    if (!text || planningBusy || research.busy) return;
+    setPlanningBusy(true);
+    setPlanningReply("");
+    try {
+      const planning = await answerPlanningChat(text);
+      if (planning) {
+        setQuestion("");
+        setPlanningReply(planning.text);
+      } else await research.run({ action: "rights", question: text, context: includeProfile ? profileContext(state.profile) : "" });
+    } catch (error) { setPlanningReply(error instanceof Error ? error.message : "Cappy n’a pas pu répondre."); }
+    finally { setPlanningBusy(false); }
+  }
+
   return <section className={styles.panel}>
     <h2>Pose ta question de droit</h2>
     <p>Décris ta situation en France. Capy recherche les conditions et les démarches publiées, avec leurs sources.</p>
     <form className={styles.stack} onSubmit={(e) => {
       e.preventDefault();
-      if (question.trim()) void research.run({ action: "rights", question, context: includeProfile ? profileContext(state.profile) : "" });
+      void askPlanningOrRights();
     }}>
       <label>Ta situation<textarea required rows={5} maxLength={650} value={question} onChange={(e) => setQuestion(e.target.value)}
         placeholder="Ex. Mon propriétaire tarde à me rendre le dépôt de garantie. Quel délai s’applique et que faire ?" /></label>
       <label className={styles.check}><input type="checkbox" checked={includeProfile} onChange={(e) => setIncludeProfile(e.target.checked)} />Joindre les informations de mon profil d’aides</label>
       <p>La recherche transmet ta question à Tavily et Groq. Évite les noms, coordonnées et numéros de dossier.</p>
-      <button className={styles.primary} type="submit" disabled={research.busy || !question.trim()}>
-        {research.busy ? "Consultation des sources…" : "Demander à Capy"}
+      <button className={styles.primary} type="submit" disabled={research.busy || planningBusy || !question.trim()}>
+        {research.busy ? "Consultation des sources…" : planningBusy ? "Cappy lit ta demande…" : "Demander à Capy"}
       </button>
     </form>
     {research.error && <p className={styles.notice} role="alert">{research.error}</p>}
-    {research.result && <LegalAnswer result={research.result} />}
+    {planningReply && <div role="status"><ChatReplyText text={planningReply} /></div>}
+    {!planningReply && research.result && <LegalAnswer result={research.result} />}
     <a href="https://www.justice.fr/aide-personnalisee" target="_blank" rel="noopener noreferrer">Trouver un Point-justice</a>
   </section>;
 }

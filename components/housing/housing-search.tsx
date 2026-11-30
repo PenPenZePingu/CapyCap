@@ -1,6 +1,7 @@
 "use client";
 
-import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
+import { answerPlanningChat } from "../../lib/planning/chat-client";
+import { answerWatchChat, watchCommand, type WatchChatState } from "../../lib/career/watch-client";
 
 import { ArrowUpRight, House, LocateFixed, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -305,6 +306,12 @@ export function HousingSearch() {
     const command = question.trim();
     if (!command) return;
     await run(async () => {
+      const planning = !watchCommand(command) && await answerPlanningChat(command);
+      if (planning) {
+        setQuestion("");
+        setTurns((old) => [...old.slice(-7), { question: command, reply: planning.text }]);
+        return;
+      }
       const watchReply = await answerWatchChat(command, watchChat.current, { kind: "housing",
         housing: criteria.anchor === choices.anchor[0] ? {} : readCriteria(criteria) ?? {} });
       if (watchReply) {

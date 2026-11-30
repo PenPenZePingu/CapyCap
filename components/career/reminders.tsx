@@ -1,6 +1,7 @@
 "use client";
 
 import { eventAnchor, eventsPath } from "../../lib/events/contract";
+import { planningHref } from "../../lib/planning/contract";
 import { useStudentSupport } from "../../lib/student-support/store";
 import { CalendarDays, BriefcaseBusiness, Heart, House, ListChecks } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -22,7 +23,7 @@ function Section({ title, icon, items, empty }: { title: string; icon: ReactNode
 
 export function PersonalReminders() {
   const state = useWorkspace();
-  const { events } = useStudentSupport();
+  const { events, planning } = useStudentSupport();
   const [error, setError] = useState(false);
   useEffect(() => {
     const listener = () => setError(true);
@@ -73,6 +74,13 @@ export function PersonalReminders() {
         items={deadlines.map((item) => <article className={styles.smallTile} key={item.id}>
           <span className={styles.tag} data-urgent={dueGroup(item.due) <= 2}>{dueGroups[dueGroup(item.due)]}</span>
           <AnimatedLink href={item.link}>{item.label}</AnimatedLink><p>{describeDeadline(item.due)}</p></article>)} />
+      <Section title="Rappels du planning" icon={<CalendarDays size={23} aria-hidden="true" />} empty="Coche le rappel sur un créneau de ton planning."
+        items={Object.values(planning).filter((item) => item.remind)
+          .sort((a, b) => (a.startDate + a.startTime).localeCompare(b.startDate + b.startTime))
+          .map((item) => <article className={styles.smallTile} key={item.id}>
+            <a href={planningHref(item.startDate)}><strong>{item.title}</strong></a>
+            <p>{describeDeadline({ date: item.startDate, time: item.startTime, origin: "manual" })}</p>
+          </article>)} />
       <Section title="Mes opportunités" icon={<BriefcaseBusiness size={23} aria-hidden="true" />} empty="Enregistre une offre dans Emploi et stages."
         items={apps.map((app) => <article className={styles.smallTile} key={app.id}>
           <AnimatedLink href={dossierHref(app.id, "#dossier")}><strong>{app.offer.title}</strong></AnimatedLink>

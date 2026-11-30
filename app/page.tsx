@@ -1,5 +1,5 @@
 import { AnimatedLink as Link } from "../components/animated-link";
-import { ArrowDown, ArrowUpRight, BriefcaseBusiness, Compass, FolderOpen, Heart, House, Ticket } from "lucide-react";
+import { ArrowDown, ArrowUpRight, BriefcaseBusiness, CalendarDays, Compass, FolderOpen, Heart, House, Ticket } from "lucide-react";
 import { AssistantSearch } from "../components/assistant-search";
 import { PaintedLandscape } from "../components/botanical-artwork";
 import { CapyHero } from "../components/capy-hero";
@@ -8,6 +8,7 @@ import { WatchSummary } from "../components/career/watch-summary";
 import { DashboardProjects } from "../components/dashboard-projects";
 import { HomeCappy, HomeCappyProvider } from "../components/home-cappy";
 import { MarqueeBanner } from "../components/marquee-banner";
+import { Planning } from "../components/planning/planning";
 import { PosterArt } from "../components/poster-art";
 import { StickerCard } from "../components/sticker-card";
 import { sectionArtwork } from "../lib/capy-sections";
@@ -35,6 +36,7 @@ export default function DashboardPage() {
         <div className="world-content">
           <WatchSummary />
           <PersonalReminders />
+          <Planning />
           <DashboardProjects />
           <AssistantSearch />
         </div>
@@ -43,6 +45,7 @@ export default function DashboardPage() {
           <div className="editorial-heading">
             <h2 id="tools-title">Choisis ton cap.</h2>
             <nav aria-label="Raccourcis du jardin" className="garden-links">
+              <Link href="/#planning"><CalendarDays size={17} aria-hidden="true" /> Mon planning</Link>
               <Link href="/#projets"><FolderOpen size={17} aria-hidden="true" /> Mes projets</Link>
               <Link href="/#opportunites"><Ticket size={17} aria-hidden="true" /> Les bons plans</Link>
             </nav>

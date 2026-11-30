@@ -11,6 +11,7 @@ export type EventListing = {
   id: string; title: string; url: string; source: string; city: string; venue?: string;
   type: EventType; start: string; end?: string; cents?: number; fromPrice?: boolean; deadline?: Deadline;
   description?: string;
+  availability?: { from: string; to: string };
 };
 export type EventResults = { criteria: EventCriteria; listings: EventListing[]; notice?: string };
 export type SavedEvent = { listing: EventListing; favorite: boolean; attending: boolean };

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
+import { answerPlanningChat } from "../../lib/planning/chat-client";
+import { answerWatchChat, watchCommand, type WatchChatState } from "../../lib/career/watch-client";
 import { localMobilityAssistant, sampleQuestions } from "../../lib/mobility/assistant";
 import type { MobilityContext } from "../../lib/mobility/profile";
 import { officialChecklistQuestion, officialContactsQuestion, sourceNames, type MobilityResearch } from "../../lib/mobility/research-contract";
@@ -84,8 +85,9 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
     let response = "";
     let research: MobilityResearch | undefined;
     try {
-      const watchReply = await answerWatchChat(trimmed, watchChat.current);
-      if (watchReply) response = watchReply;
+      const planning = !watchCommand(trimmed) && await answerPlanningChat(trimmed);
+      const actionReply = planning ? planning.text : await answerWatchChat(trimmed, watchChat.current);
+      if (actionReply) response = actionReply;
       else if (!context) {
         response = "Pour vérifier les sources officielles de ton séjour, complète d’abord ton dossier de mobilité. " +
           await localMobilityAssistant.reply(trimmed, null);
