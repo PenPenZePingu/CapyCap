@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "../../lib/i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
 import { localMobilityAssistant, sampleQuestions } from "../../lib/mobility/assistant";
@@ -12,47 +15,49 @@ type Message = { id: number; role: "student"; text: string } |
 const topicNames = { immigration: "Formalités de séjour", institution: "Dossier de l’établissement", other: "Autres démarches" } as const;
 
 function Sources({ research }: { research: MobilityResearch }) {
+  const t = useT();
   const pages = research.sources.length ? research.sources : research.suggested ?? [];
   return <div className={styles.researchReply}>
     {Object.entries(topicNames).map(([topic, heading]) => {
       const entries = research.items.filter((item) => item.topic === topic);
       return entries.length > 0 && <section key={topic}>
-        <h3>{heading}</h3>
+        <h3>{t(heading)}</h3>
         <ul>{entries.map(({ source, text }) => {
           const page = research.sources[source - 1];
-          return <li key={text}>{text} {page && <a href={page.url} target="_blank" rel="noopener noreferrer"
-            aria-label={"Source " + source + " · " + page.title}>[{source}]</a>}</li>;
+          return <li key={text}>{t(text)} {page && <a href={page.url} target="_blank" rel="noopener noreferrer"
+            aria-label={t("Source " + source + " · " + page.title)}>[{t(source)}]</a>}</li>;
         })}</ul>
       </section>;
     })}
     {Boolean(research.contacts?.length) && <section className={styles.contacts}>
-      <h3>Contacts officiels</h3>
+      <h3>{t("Contacts officiels")}</h3>
       <ul>{research.contacts?.map(({ service, email, phone, address, source }) => {
         const page = research.sources[source - 1];
         return <li key={[source, service, email, phone].join(":")}>
-          <strong>{service}</strong>
+          <strong>{t(service)}</strong>
           <div className={styles.contactLinks}>
-            {email && <a href={"mailto:" + email}>{email}</a>}
+            {email && <a href={"mailto:" + email}>{t(email)}</a>}
             {phone && (phone.startsWith("+") ?
-              <a href={"tel:+" + phone.replace(/\D/g, "")}>{phone}</a> : <span>Tél. {phone}</span>)}
+              <a href={"tel:+" + phone.replace(/\D/g, "")}>{t(phone)}</a> : <span>{t("Tél. ")}{t(phone)}</span>)}
           </div>
-          {address && <div>{address}</div>}
-          {page && <a href={page.url} target="_blank" rel="noopener noreferrer">Page officielle · {sourceNames[page.kind]}</a>}
+          {address && <div>{t(address)}</div>}
+          {page && <a href={page.url} target="_blank" rel="noopener noreferrer">{t("Page officielle · ")}{t(sourceNames[page.kind])}</a>}
         </li>;
       })}</ul>
     </section>}
-    {research.notice && <p>{research.notice}</p>}
+    {research.notice && <p>{t(research.notice)}</p>}
     {pages.length > 0 && <details className={styles.sources}>
-      <summary>{research.sources.length ? "Pages officielles consultées" : "Pages officielles à ouvrir"} ({pages.length})</summary>
-      {research.sources.length > 0 && <p>Consultation du {new Date(research.checkedAt).toLocaleDateString("fr-FR", { timeZone: "UTC", dateStyle: "medium" })}.</p>}
+      <summary>{t(research.sources.length ? "Pages officielles consultées" : "Pages officielles à ouvrir")} ({t(pages.length)})</summary>
+      {research.sources.length > 0 && <p>{t("Consultation du ")}{t(new Date(research.checkedAt).toLocaleDateString(t.formatLocale, { timeZone: "UTC", dateStyle: "medium" }))}.</p>}
       <ol>{pages.map(({ title, url, kind }) => <li key={url}>
-        <a href={url} target="_blank" rel="noopener noreferrer">{title}</a> <small>· {sourceNames[kind]} · {new URL(url).hostname}</small>
+        <a href={url} target="_blank" rel="noopener noreferrer">{t(title)}</a> <small>· {t(sourceNames[kind])} · {t(new URL(url).hostname)}</small>
       </li>)}</ol>
     </details>}
   </div>;
 }
 
 export function MobilityChat({ context }: { context: MobilityContext | null }) {
+  const t = useT();
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [isReplying, setIsReplying] = useState(false);
@@ -88,7 +93,7 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
       if (watchReply) response = watchReply;
       else if (!context) {
         response = "Pour vérifier les sources officielles de ton séjour, complète d’abord ton dossier de mobilité. " +
-          await localMobilityAssistant.reply(trimmed, null);
+          await localMobilityAssistant.reply(trimmed, null, t.locale);
       } else {
         const request = await fetch("/api/mobility", {
           method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
@@ -121,44 +126,38 @@ export function MobilityChat({ context }: { context: MobilityContext | null }) {
     <section id="mobilite-discussion" className={"module-card " + styles.panel} aria-labelledby="mobility-chat-title">
       <div className={styles.sectionHeading}>
         <span className={styles.chatAvatar}><CapyMascot role="voyageur" size="xs" /></span>
-        <h2 id="mobility-chat-title">Capy · Assistant mobilité</h2>
+        <h2 id="mobility-chat-title">{t("Capy · Assistant mobilité")}</h2>
       </div>
-      <p className={styles.description}>Cappy cherche les démarches et contacts officiels, avec leurs sources. Pour une recherche, ta question et les informations utiles du dossier sont transmises à Tavily et Groq. Évite d’y inclure des identifiants ou des copies de documents.</p>
+      <p className={styles.description}>{t("Cappy cherche les démarches et contacts officiels, avec leurs sources. Pour une recherche, ta question et les informations utiles du dossier sont transmises à Tavily et Groq. Évite d’y inclure des identifiants ou des copies de documents.")}</p>
 
-      <div className={styles.chatLog} role="log" aria-label="Conversation mobilité" tabIndex={0} ref={history}>
-        {messages.length === 0 && <p className={styles.emptyChat}>Prêt pour le départ ? Pose-moi une question sur ta mobilité.</p>}
+      <div className={styles.chatLog} role="log" aria-label={t("Conversation mobilité")} tabIndex={0} ref={history}>
+        {messages.length === 0 && <p className={styles.emptyChat}>{t("Prêt pour le départ ? Pose-moi une question sur ta mobilité.")}</p>}
         {messages.map((message) => (
           <div className={styles.message} data-role={message.role} key={message.id}>
-            <span className="sr-only">{message.role === "student" ? "Vous. " : "Assistant. "}</span>
+            <span className="sr-only">{t(message.role === "student" ? "Vous. " : "Assistant. ")}</span>
             {message.role === "assistant" && message.research ? <Sources research={message.research} /> : message.text}
           </div>
         ))}
       </div>
-      {isReplying && <p className={styles.description} role="status">Cappy consulte les sources officielles…</p>}
+      {isReplying && <p className={styles.description} role="status">{t("Cappy consulte les sources officielles…")}</p>}
 
       {retryQuestion && (
-        <button type="button" className="sticker-button mt-3" onClick={() => { void ask(retryQuestion); }}>
-          Réessayer
-        </button>
+        <button type="button" className="sticker-button mt-3" onClick={() => { void ask(retryQuestion); }}>{t("Réessayer")}</button>
       )}
       <div className={styles.chatSuggestions}>
-        {context && <button type="button" onClick={() => { void ask(officialChecklistQuestion); }} disabled={isReplying}>
-          Vérifier les démarches et les pièces
-        </button>}
-        {context && <button type="button" onClick={() => { void ask(officialContactsQuestion); }} disabled={isReplying}>
-          Trouver les contacts officiels
-        </button>}
+        {context && <button type="button" onClick={() => { void ask(officialChecklistQuestion); }} disabled={isReplying}>{t("Vérifier les démarches et les pièces")}</button>}
+        {context && <button type="button" onClick={() => { void ask(officialContactsQuestion); }} disabled={isReplying}>{t("Trouver les contacts officiels")}</button>}
         {sampleQuestions.map((sample) => (
           <button type="button" key={sample} onClick={() => { void ask(sample); }} disabled={isReplying}>
-            {sample}
+            {t(sample)}
           </button>
         ))}
       </div>
       <form className={styles.chatForm} onSubmit={submit}>
-        <label htmlFor="mobility-question" className="sr-only">Votre question sur la mobilité</label>
+        <label htmlFor="mobility-question" className="sr-only">{t("Votre question sur la mobilité")}</label>
         <input id="mobility-question" name="question" value={question} onChange={(event) => setQuestion(event.target.value)}
-          maxLength={300} placeholder="Votre question…" required />
-        <button className={styles.primaryButton} type="submit" disabled={isReplying || !question.trim()}>Envoyer</button>
+          maxLength={300} placeholder={t("Votre question…")} required />
+        <button className={styles.primaryButton} type="submit" disabled={isReplying || !question.trim()}>{t("Envoyer")}</button>
       </form>
     </section>
   );

@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -27,35 +29,39 @@ const illustratedDestinations = [
 ];
 
 export function PaintedNavigation({ scene, dock = false }: { scene: string; dock?: boolean }) {
+  const t = useT();
   const destinations = dock ? illustratedDestinations.filter((destination) => destination.dock) : illustratedDestinations;
-  return <nav className={dock ? "painting-dock" : "painting-index"} aria-label={dock ? "Dock des univers" : "Univers peints"}>
+  return <nav className={dock ? "painting-dock" : "painting-index"} aria-label={t(dock ? "Dock des univers" : "Univers peints")}>
     {destinations.map(({ scene: name, to, title, icon: Icon, dock: label }) =>
       <AnimatedLink key={name} href={to} aria-current={scene === name ? "page" : undefined}>
-        <Icon size={20} aria-hidden="true" /><span>{dock ? label : title}</span>
+        <Icon size={20} aria-hidden="true" /><span>{t(dock ? label : title)}</span>
       </AnimatedLink>)}
   </nav>;
 }
 
 function Brand({ onClick }: { onClick?: () => void }) {
-  return <AnimatedLink href="/" className="pop-brand" aria-label="CappyCap, accueil" onClick={onClick}>
+  const t = useT();
+  return <AnimatedLink href="/" className="pop-brand" aria-label={t("CappyCap, accueil")} onClick={onClick}>
     <Image className="pop-brand-icon" src="/capy/brand/cappycap-64.png" width={40} height={40} alt="" unoptimized />
     <span>CappyCap</span>
   </AnimatedLink>;
 }
 
 function SectionLinks({ pathname, close }: { pathname: string; close: () => void }) {
+  const t = useT();
   return sections.map(({ slug, menuLabel, icon: Icon }) => {
     const href = "/rubriques/" + slug;
     return (
       <AnimatedLink key={slug} href={href} className="pop-nav-link" onClick={close}
         aria-current={pathname === href ? "page" : undefined}>
-        <Icon size={17} aria-hidden="true" />{menuLabel}
+        <Icon size={17} aria-hidden="true" />{t(menuLabel)}
       </AnimatedLink>
     );
   });
 }
 
 export function AnimatedNav() {
+  const t = useT();
   const pathname = usePathname();
   const dropdown = useRef<HTMLDetailsElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -93,12 +99,12 @@ export function AnimatedNav() {
       <header className="topbar">
         <div className="topbar-inner">
           <Brand />
-          <nav className="pop-desktop-nav" aria-label="Navigation principale">
+          <nav className="pop-desktop-nav" aria-label={t("Navigation principale")}>
             {mainLinks.map(({ href, text }) => {
               const isCurrent = href === pathname || (href === "/rubriques/emploi" && pathname === "/rubriques/candidatures");
               return (
                 <AnimatedLink key={href} href={href} className="pop-nav-link"
-                  aria-current={isCurrent ? "page" : undefined} onClick={closeDropdown}>{text}</AnimatedLink>
+                  aria-current={isCurrent ? "page" : undefined} onClick={closeDropdown}>{t(text)}</AnimatedLink>
               );
             })}
             <details className="pop-disclosure" ref={dropdown} onKeyDown={(event) => {
@@ -107,29 +113,29 @@ export function AnimatedNav() {
                 dropdown.current?.querySelector("summary")?.focus();
               }
             }}>
-              <summary className="pop-nav-link">Rubriques <ChevronDown size={17} aria-hidden="true" /></summary>
+              <summary className="pop-nav-link">{t("Rubriques ")}<ChevronDown size={17} aria-hidden="true" /></summary>
               <div className="pop-dropdown"><SectionLinks pathname={pathname} close={closeDropdown} /></div>
             </details>
           </nav>
           <SettingsButton iconOnly />
-          <button className="pop-menu-trigger icon-button" type="button" aria-label="Ouvrir le menu"
+          <button className="pop-menu-trigger icon-button" type="button" aria-label={t("Ouvrir le menu")}
             aria-haspopup="dialog" aria-controls="menu-mobile" onClick={() => drawer.current?.showModal()}>
             <Menu size={23} aria-hidden="true" />
           </button>
         </div>
       </header>
-      <dialog className="mobile-drawer" id="menu-mobile" ref={drawer} aria-label="Menu CappyCap">
+      <dialog className="mobile-drawer" id="menu-mobile" ref={drawer} aria-label={t("Menu CappyCap")}>
         <div className="pop-drawer-heading">
           <Brand onClick={closeDrawer} />
-          <button className="icon-button" type="button" aria-label="Fermer le menu" onClick={closeDrawer}>
+          <button className="icon-button" type="button" aria-label={t("Fermer le menu")} onClick={closeDrawer}>
             <X size={22} aria-hidden="true" />
           </button>
         </div>
-        <nav className="pop-mobile-nav" aria-label="Navigation mobile">
+        <nav className="pop-mobile-nav" aria-label={t("Navigation mobile")}>
           {[mainLinks[0], mainLinks[1], mainLinks[4]].map(({ href, text, icon: Icon }) => (
             <AnimatedLink key={href} href={href} className="pop-nav-link" onClick={closeDrawer}
               aria-current={href === pathname ? "page" : undefined}>
-              <Icon size={17} aria-hidden="true" />{text}
+              <Icon size={17} aria-hidden="true" />{t(text)}
             </AnimatedLink>
           ))}
           <SectionLinks pathname={pathname} close={closeDrawer} />

@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { useRef, useState } from "react";
 import type { AidProfile } from "../../lib/student-support/aids";
@@ -37,23 +39,25 @@ export function useSupportResearch<T>() {
 }
 
 export function SourceLinks({ sources, checkedAt }: { sources: Source[]; checkedAt: string }) {
+  const t = useT();
   if (!sources.length) return null;
-  return <details className={styles.sources}><summary>Pages consultées ({sources.length})</summary>
-    <p>Consultation du {new Date(checkedAt).toLocaleDateString("fr-FR", { timeZone: "UTC" })}.</p>
-    <ol>{sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
-      {source.supplied && " · Site que tu as indiqué"}</li>)}</ol>
+  return <details className={styles.sources}><summary>{t("Pages consultées (")}{t(sources.length)})</summary>
+    <p>{t("Consultation du ")}{t(new Date(checkedAt).toLocaleDateString(t.formatLocale, { timeZone: "UTC" }))}.</p>
+    <ol>{sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{t(source.title)}</a>
+      {t(source.supplied && " · Site que tu as indiqué")}</li>)}</ol>
   </details>;
 }
 
 export function LegalAnswer({ result, trackAid }: { result: LegalResult; trackAid?: (title: string, url?: string) => void }) {
+  const t = useT();
   return <div className={styles.stack}>
-    {result.notice && <p className={styles.notice}>{result.notice}</p>}
+    {result.notice && <p className={styles.notice}>{t(result.notice)}</p>}
     {result.points.length > 0 && <div className={styles.grid}>{result.points.map(({ title, text, source }, index) => {
       const page = result.sources[source - 1];
       return <article className={styles.tile} key={title + index}>
-        <h3>{title}</h3><p>{text}</p>
-        {page && <a href={page.url} target="_blank" rel="noopener noreferrer">Source · {page.domain}</a>}
-        {trackAid && <button type="button" onClick={() => trackAid(title, page?.url)}>Ajouter à mes aides suivies</button>}
+        <h3>{t(title)}</h3><p>{t(text)}</p>
+        {page && <a href={page.url} target="_blank" rel="noopener noreferrer">Source · {t(page.domain)}</a>}
+        {trackAid && <button type="button" onClick={() => trackAid(title, page?.url)}>{t("Ajouter à mes aides suivies")}</button>}
       </article>;
     })}</div>}
     <SourceLinks sources={result.sources} checkedAt={result.checkedAt} />

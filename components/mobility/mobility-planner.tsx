@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowDown, ArrowLeft, MessageCircle } from "lucide-react";
@@ -16,6 +18,7 @@ import { MobilityForm } from "./mobility-form";
 import styles from "./mobility.module.css";
 
 export function MobilityPlanner({ countries }: { countries: CountryOption[] }) {
+  const t = useT();
   const snapshot = useSyncExternalStore(subscribeToPlan, getPlanSnapshot, getServerPlanSnapshot);
   const plan = useMemo(() => readPlan(snapshot), [snapshot]);
   const countryNames = useMemo(
@@ -55,21 +58,19 @@ export function MobilityPlanner({ countries }: { countries: CountryOption[] }) {
   return (
     <>
       <CapyHero page="mobility" scene="mobilite" accent="lavender" id="mobility-title"
-        first="Le monde" second="t’attend !" kicker="Le grand départ"
-        accessibleTitle="Mobilité internationale — Le monde t’attend !"
-        description="Partir à l’étranger ? Capy t’accompagne à chaque étape de ton aventure."
+        first={t("Le monde")} second={t("t’attend !")} kicker={t("Le grand départ")}
+        accessibleTitle={t("Mobilité internationale — Le monde t’attend !")}
+        description={t("Partir à l’étranger ? Capy t’accompagne à chaque étape de ton aventure.")}
         role="voyageur" mood={plan ? "working" : "idle"}>
-        <a className="sticker-button launch-button" href="#mobility-form-title">Préparer mon départ <ArrowDown size={17} aria-hidden="true" /></a>
-        <a className="scene-return" href="#mobilite-discussion" aria-label="Poser une question" title="Poser une question"><MessageCircle size={19} aria-hidden="true" /></a>
-        <AnimatedLink className="scene-return" href="/" aria-label="Retour au tableau de bord"><ArrowLeft size={19} aria-hidden="true" /></AnimatedLink>
+        <a className="sticker-button launch-button" href="#mobility-form-title">{t("Préparer mon départ ")}<ArrowDown size={17} aria-hidden="true" /></a>
+        <a className="scene-return" href="#mobilite-discussion" aria-label={t("Poser une question")} title={t("Poser une question")}><MessageCircle size={19} aria-hidden="true" /></a>
+        <AnimatedLink className="scene-return" href="/" aria-label={t("Retour au tableau de bord")}><ArrowLeft size={19} aria-hidden="true" /></AnimatedLink>
       </CapyHero>
       <div className="world-content"><div className={styles.workspace}>
         <div className={styles.plan}>
           <MobilityForm countries={countries} plan={plan} onSave={updateProfile} />
           {storageWarning && (
-            <p className={styles.warning} role="alert">
-              Ce navigateur bloque la sauvegarde locale. Votre dossier et votre progression seront perdus au rechargement.
-            </p>
+            <p className={styles.warning} role="alert">{t("Ce navigateur bloque la sauvegarde locale. Votre dossier et votre progression seront perdus au rechargement.")}</p>
           )}
           <MobilityChecklist context={context} completedIds={plan?.completed ?? []}
             onCheck={updateTask} headingRef={checklistHeading} celebrate={celebrate} />

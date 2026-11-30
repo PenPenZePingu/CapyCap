@@ -1,3 +1,4 @@
+import { withLocale, localizeApiMessage } from "../../../lib/i18n/request";
 import { isRecord } from "../../../lib/cappy-chat/contract";
 import { readCriteria } from "../../../lib/housing/contract";
 import { HousingError, geocodeHousingReference, interpretHousing, reverseHousingLocation, searchHousingListings } from "../../../lib/housing/providers";
@@ -22,7 +23,7 @@ function allow(key: string) {
 }
 
 function json(value: unknown, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+  return Response.json(localizeApiMessage(value), { status, headers: { "Cache-Control": "no-store" } });
 }
 
 async function readBody(request: Request): Promise<unknown> {
@@ -45,7 +46,7 @@ async function readBody(request: Request): Promise<unknown> {
   }
 }
 
-export async function POST(request: Request) {
+export const POST = withLocale(async function(request: Request) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
   const name = process.env.CODESPACE_NAME;
@@ -97,4 +98,4 @@ export async function POST(request: Request) {
     return error instanceof HousingError ? json({ message: error.message }, error.status) :
       json({ message: "Le service logement est momentanément indisponible." }, 502);
   }
-}
+});

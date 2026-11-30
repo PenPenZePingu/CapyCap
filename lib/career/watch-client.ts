@@ -26,8 +26,8 @@ export async function watchApi<T>(body?: object, query = "", signal?: AbortSigna
 
 export function watchKind(question: string): WatchKind | undefined {
   const text = normalizeText(question);
-  const housing = /\b(?:logements?|immobili\w+|locations?|studios?|colocations?|appartements?|loyers?)\b/.test(text);
-  const career = /\b(?:stages?|emplois?|jobs?|alternances?|candidatures?|postes?|professionnelle?|carriere|cv)\b/.test(text);
+  const housing = /\b(?:logements?|immobili\w+|locations?|studios?|colocations?|appartements?|loyers?|housing|apartments?|flats?|flatshares?|rentals?)\b/.test(text);
+  const career = /\b(?:stages?|emplois?|jobs?|alternances?|candidatures?|postes?|professionnelle?|carriere|cv|internships?|work-study|careers?|roles?|r[eé]sum[eé])\b/.test(text);
   if (housing !== career) return housing ? "housing" : "career";
 }
 
@@ -36,10 +36,11 @@ export function watchCommand(question: string) {
   if (/\b(?:je ne veux plus|je veux arreter)\s+(?:de\s+|la\s+)veille\b/.test(text)) return "stop";
   if (/\b(?:ne|n)\s+(?:la\s+)?(?:desactive|arrete|coupe|suspends)\s+pas\b|\b(?:ne|n)\s+(?:veux|faut)\s+pas\b|\b(?:comment|pourquoi)\s+(?:la\s+)?(?:desactiver|arreter|stopper|activer|lancer)\b/.test(text)) return;
   if (/\bsans\s+(?:activer|lancer|demarrer)\b|\b(?:j ai|tu as|on a)\s+(?:lance|active|arrete|desactive)\b/.test(text)) return;
-  const watch = /\bveilles?\b|\ben (?:continu|arriere.plan)\b/.test(text) || Boolean(watchKind(text) && /\bsurveille[rz]?\b/.test(text));
-  if (watch && /\b(?:desactive[rz]?|arrete[rz]?|suspends?|suspendre|stoppe[rz]?|coupe[rz]?|pause|disable|turn off)\b/.test(text) ||
+  if (/\b(?:don t|do not|how (?:do|can) i|how to|why)\b/.test(text)) return;
+  const watch = /\b(?:veilles?|(?:search|housing|job|internship) alerts?|monitoring)\b|\ben (?:continu|arriere.plan)\b/.test(text) || Boolean(watchKind(text) && /\bsurveille[rz]?\b/.test(text));
+  if (watch && /\b(?:desactive[rz]?|arrete[rz]?|suspends?|suspendre|stoppe[rz]?|coupe[rz]?|pause|disable|turn off|stop)\b/.test(text) ||
       /\b(?:arrete|stoppe)\s+de\s+chercher\s+(?:des?|les|un)\s+(?:stages?|emplois?|logements?|studios?|appartements?)\b/.test(text)) return "stop";
-  if (watch && /\b(?:active[rz]?|lance[rz]?|demarre[rz]?|configure[rz]?|programm\w*|cherche[rz]?|surveille[rz]?|enable|start|fais|faire|cree[rz]?|mets?|veux|voudrais|souhaite)\b/.test(text)) return "setup";
+  if (watch && /\b(?:active[rz]?|lance[rz]?|demarre[rz]?|configure[rz]?|programm\w*|cherche[rz]?|surveille[rz]?|enable|start|turn on|set up|create|fais|faire|cree[rz]?|mets?|veux|voudrais|souhaite)\b/.test(text)) return "setup";
 }
 
 export type WatchChatState = { pending?: { kind?: WatchKind; text: string; command: "setup" | "stop" } };
@@ -48,10 +49,10 @@ const names = { career: "stages et emplois", housing: "logement" };
 
 function requestedFrequency(text: string): WatchFrequency | null | undefined {
   const normalized = normalizeText(text);
-  if (/\btoutes les heures\b/.test(normalized)) return 60;
-  const match = /(?:^|\b(?:toutes? les?|chaque|frequence(?: de)?)\s+)(\d+)\s*(min(?:ute)?s?|h(?:eure)?s?|jours?)\b/.exec(normalized);
+  if (/\b(?:toutes les heures|every hour)\b/.test(normalized)) return 60;
+  const match = /(?:^|\b(?:toutes? les?|each|every|chaque|frequence(?: de)?)\s+)(\d+)\s*(min(?:ute)?s?|h(?:eure|our)?s?|jours?|days?)\b/.exec(normalized);
   if (!match) return;
-  const minutes = Number(match[1]) * (match[2].startsWith("h") ? 60 : match[2].startsWith("j") ? 1440 : 1);
+  const minutes = Number(match[1]) * (match[2].startsWith("h") ? 60 : /^[jd]/.test(match[2]) ? 1440 : 1);
   return isWatchFrequency(minutes) ? minutes : null;
 }
 
@@ -66,7 +67,7 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
   const pending = explicit ? undefined : state.pending;
   if (explicit) state.pending = undefined;
   if (!explicit && !pending) return;
-  if (!explicit && /^(?:annule|laisse tomber|annuler|non merci)[.!\s]*$/i.test(question.trim())) {
+  if (!explicit && /^(?:annule|laisse tomber|annuler|non merci|cancel|never mind|no thanks)[.!\s]*$/i.test(question.trim())) {
     state.pending = undefined;
     return "D’accord, je laisse la veille telle quelle.";
   }
@@ -74,7 +75,7 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
   const text = [pending?.text, question].filter(Boolean).join(". ").slice(-1500);
   let kind = watchKind(question) ?? pending?.kind ?? watchKind(text) ?? context.kind;
   if (command === "stop") {
-    if (/\b(?:toutes? (?:les|mes) veilles|les deux veilles)\b/.test(normalizeText(question))) {
+    if (/\b(?:toutes? (?:les|mes) veilles|les deux veilles|both (?:search )?alerts|all (?:my )?(?:search )?alerts)\b/.test(normalizeText(question))) {
       await Promise.all([stop("career", context.signal), stop("housing", context.signal)]);
       state.pending = undefined;
       return "Les deux veilles sont désactivées. Les annonces déjà trouvées restent consultables.";
@@ -103,9 +104,9 @@ export async function answerWatchChat(question: string, state: WatchChatState, c
     state.pending = { kind, text, command };
     return "Quelle fréquence veux-tu ? Je peux chercher toutes les 10 ou 30 minutes, ou toutes les 1, 2, 3, 6, 12 ou 24 heures.";
   }
-  const mode = kind === "career" && /\b(?:mon|mes)\s+(?:profil|cv|parcours|competences)\b/i.test(normalizeText(text)) ? "profile" : "criteria";
+  const mode = kind === "career" && /\b(?:mon|mes|my)\s+(?:profil(?:e)?|cv|parcours|competences|skills|resume)\b/i.test(normalizeText(text)) ? "profile" : "criteria";
   const workspace = mode === "profile" ? getWorkspace() : undefined;
-  const cv = workspace && /\bmon cv\b/.test(normalizeText(text)) ? Object.values(workspace.documents)
+  const cv = workspace && /\b(?:mon cv|my (?:cv|resume))\b/.test(normalizeText(text)) ? Object.values(workspace.documents)
     .filter((document) => document.kind === "cv").sort((a, b) => b.updated.localeCompare(a.updated))[0] : undefined;
   const evidence = workspace ? [
     ...confirmedFacts(workspace.profile).map(({ text }) => text),

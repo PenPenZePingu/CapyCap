@@ -1,3 +1,4 @@
+import { withLocale, requestLocale } from "../../../lib/i18n/request";
 import { isRecord, maxContextTurns, readExchange, readQuestion, recentExchanges } from "../../../lib/cappy-chat/contract";
 import { chatError, projectStream, runCloudChat } from "../../../lib/cappy-chat/providers";
 import { checklistReply, isChecklistProgressQuestion, readProjectSummary } from "../../../lib/cappy-chat/project";
@@ -50,7 +51,7 @@ async function readBody(request: Request): Promise<unknown> {
   }
 }
 
-export async function POST(request: Request) {
+export const POST = withLocale(async function(request: Request) {
   if (!isSameOrigin(request)) return chatError("Ouvre le chat depuis cette adresse CapyCap.", 403);
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (contentType !== "application/json") return chatError("La requête doit être au format JSON.", 415);
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
   const project = readProjectSummary(payload.project);
   if (payload.project != null && !project) return chatError("Le résumé du projet est invalide.", 400);
 
-  if (isChecklistProgressQuestion(question)) return projectStream(checklistReply(project));
+  if (isChecklistProgressQuestion(question)) return projectStream(checklistReply(project, requestLocale()));
   if (payload.web !== undefined && typeof payload.web !== "boolean") return chatError("L’option de recherche est invalide.", 400);
   return runCloudChat(question, recentExchanges(cleanHistory), project, payload.web === true, request.signal);
-}
+});

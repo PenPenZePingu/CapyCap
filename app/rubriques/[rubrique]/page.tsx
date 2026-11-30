@@ -1,3 +1,4 @@
+import { getT } from "../../../lib/i18n/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -31,10 +32,12 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: SectionPageProps): Promise<Metadata> {
   const { rubrique } = await params;
   const section = sections.find((item) => item.slug === rubrique);
-  return section ? { title: section.title, description: section.description } : {};
+  const t = await getT();
+  return section ? { title: t(section.title), description: t(section.description) } : {};
 }
 
 export default async function SectionPage({ params }: SectionPageProps) {
+  const t = await getT();
   const { rubrique } = await params;
   const section = sections.find((item) => item.slug === rubrique);
   if (!section) notFound();
@@ -50,32 +53,32 @@ export default async function SectionPage({ params }: SectionPageProps) {
     <div className="module-page painted-world" data-world={rubrique}>
       <PaintedLandscape scene={rubrique} />
       <CapyHero page={career ? "career" : "module"} scene={rubrique} accent={career ? "orange" : accent}
-        id="section-title" {...headline}
-        accessibleTitle={rubrique === "logement" ? undefined : section.title + " — " + headline.first + " " + headline.second}
-        kicker={career ? "Carrière" : section.title}
-        description={section.detail}
+        id="section-title" first={t(headline.first)} second={t(headline.second)}
+        accessibleTitle={rubrique === "logement" ? undefined : t(section.title) + " — " + t(headline.first) + " " + t(headline.second)}
+        kicker={t(career ? "Carrière" : section.title)}
+        description={t(section.detail)}
         role={role} ornament={<Icon size={37} strokeWidth={2.2} />}>
         {activeWorld ? <a href="#espace-rubrique" className="sticker-button launch-button">
-          {rubrique === "logement" ? "Chercher un logement" : rubrique === "aides" ? "Ouvrir mes aides et mon budget" : rubrique === "candidatures" ? "Ouvrir mes documents" : "Explorer les offres"}
+          {t(rubrique === "logement" ? "Chercher un logement" : rubrique === "aides" ? "Ouvrir mes aides et mon budget" : rubrique === "candidatures" ? "Ouvrir mes documents" : "Explorer les offres")}
           <ArrowDown size={17} aria-hidden="true" />
-        </a> : <span className="module-status"><Clock3 size={16} aria-hidden="true" /> À venir</span>}
-        <AnimatedLink className="scene-return" href="/" aria-label="Retour au tableau de bord"><ArrowLeft size={19} aria-hidden="true" /></AnimatedLink>
+        </a> : <span className="module-status"><Clock3 size={16} aria-hidden="true" />{t(" À venir")}</span>}
+        <AnimatedLink className="scene-return" href="/" aria-label={t("Retour au tableau de bord")}><ArrowLeft size={19} aria-hidden="true" /></AnimatedLink>
       </CapyHero>
 
       <div id="espace-rubrique" className="world-content">
       {rubrique === "logement" ? <HousingSearch /> : rubrique === "aides" ? <StudentSupport /> : career ?
-        <Suspense fallback={<p>Chargement de l’espace carrière…</p>}><CareerWorkspace initial={rubrique === "candidatures" ? "documents" : "explorer"} /></Suspense> :
+        <Suspense fallback={<p>{t("Chargement de l’espace carrière…")}</p>}><CareerWorkspace initial={rubrique === "candidatures" ? "documents" : "explorer"} /></Suspense> :
         <div className="module-grid">
         <section className="module-card" aria-labelledby="module-status-title">
           <span className="panel-icon" data-accent={career ? "orange" : accent}><Icon size={22} aria-hidden="true" /></span>
-          <h2 id="module-status-title">Fonctionnalité à venir</h2>
-          <p>Cette rubrique est accessible dans la démonstration. Ses outils seront ajoutés lors d’une prochaine étape.</p>
+          <h2 id="module-status-title">{t("Fonctionnalité à venir")}</h2>
+          <p>{t("Cette rubrique est accessible dans la démonstration. Ses outils seront ajoutés lors d’une prochaine étape.")}</p>
         </section>
 
         <section className="module-card example-card" aria-labelledby="module-example-title">
-          <p className="example-label"><FlaskConical size={16} aria-hidden="true" /> Exemple fictif</p>
-          <h2 id="module-example-title">{section.example.title}</h2>
-          <p>{section.example.detail}</p>
+          <p className="example-label"><FlaskConical size={16} aria-hidden="true" />{t(" Exemple fictif")}</p>
+          <h2 id="module-example-title">{t(section.example.title)}</h2>
+          <p>{t(section.example.detail)}</p>
         </section>
       </div>}
       </div>

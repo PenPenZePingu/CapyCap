@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { CalendarDays, BriefcaseBusiness, Heart, House, ListChecks } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -11,14 +13,16 @@ import { TaskRow } from "./applications";
 import styles from "./career.module.css";
 
 function Section({ title, icon, items, empty }: { title: string; icon: ReactNode; items: ReactNode[]; empty: string }) {
+  const t = useT();
   return <section className={styles.reminderPanel + " world-note"}>
-    <h3 className={styles.row}>{icon}{title}</h3>
-    {items.length ? <div className={styles.stack}>{items.slice(0, 3)}{items.length > 3 &&
-      <details><summary>Tout voir ({items.length})</summary><div className={styles.stack}>{items.slice(3)}</div></details>}</div> : <p>{empty}</p>}
+    <h3 className={styles.row}>{t(icon)}{t(title)}</h3>
+    {items.length ? <div className={styles.stack}>{t(items.slice(0, 3))}{items.length > 3 &&
+      <details><summary>{t("Tout voir (")}{t(items.length)})</summary><div className={styles.stack}>{t(items.slice(3))}</div></details>}</div> : <p>{t(empty)}</p>}
   </section>;
 }
 
 export function PersonalReminders() {
+  const t = useT();
   const state = useWorkspace();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -53,35 +57,35 @@ export function PersonalReminders() {
   return <section id="rappels" className={styles.reminders + " painted-chapter"} aria-labelledby="cappy-reminder-title">
     <ChapterScenery scene="rappels" />
     <header className={styles.reminderHeader + " chapter-heading"}>
-      <div><h2 id="cappy-reminder-title">Cappy te rappelle !</h2><p>Retrouve tes favoris, tes tâches et les prochaines échéances.</p></div>
+      <div><h2 id="cappy-reminder-title">{t("Cappy te rappelle !")}</h2><p>{t("Retrouve tes favoris, tes tâches et les prochaines échéances.")}</p></div>
     </header>
-    {error && <p role="alert" className={styles.alert}>Le navigateur n’a pas pu enregistrer cette modification.</p>}
+    {error && <p role="alert" className={styles.alert}>{t("Le navigateur n’a pas pu enregistrer cette modification.")}</p>}
     <div className={styles.reminderGrid}>
-      <Section title="Mes tâches prioritaires" icon={<ListChecks size={23} aria-hidden="true" />} empty="Les tâches mises en favori apparaîtront ici."
+      <Section title={t("Mes tâches prioritaires")} icon={<ListChecks size={23} aria-hidden="true" />} empty="Les tâches mises en favori apparaîtront ici."
         items={activeTasks.map((task) => <div className={styles.stack} key={task.id}><TaskRow task={task} compact favorite />
-          <AnimatedLink href={dossierHref(task.applicationId, "#" + encodeURIComponent(task.id))}>Ouvrir la candidature</AnimatedLink></div>)} />
-      <Section title="Mes échéances" icon={<CalendarDays size={23} aria-hidden="true" />} empty="Aucune autre échéance enregistrée."
+          <AnimatedLink href={dossierHref(task.applicationId, "#" + encodeURIComponent(task.id))}>{t("Ouvrir la candidature")}</AnimatedLink></div>)} />
+      <Section title={t("Mes échéances")} icon={<CalendarDays size={23} aria-hidden="true" />} empty="Aucune autre échéance enregistrée."
         items={deadlines.map((item) => <article className={styles.smallTile} key={item.id}>
-          <span className={styles.tag} data-urgent={dueGroup(item.due) <= 2}>{dueGroups[dueGroup(item.due)]}</span>
-          <AnimatedLink href={item.link}>{item.label}</AnimatedLink><p>{describeDeadline(item.due)}</p></article>)} />
-      <Section title="Mes opportunités" icon={<BriefcaseBusiness size={23} aria-hidden="true" />} empty="Enregistre une offre dans Emploi et stages."
+          <span className={styles.tag} data-urgent={dueGroup(item.due) <= 2}>{t(dueGroups[dueGroup(item.due)])}</span>
+          <AnimatedLink href={item.link}>{t(item.label)}</AnimatedLink><p>{t(describeDeadline(item.due))}</p></article>)} />
+      <Section title={t("Mes opportunités")} icon={<BriefcaseBusiness size={23} aria-hidden="true" />} empty="Enregistre une offre dans Emploi et stages."
         items={apps.map((app) => <article className={styles.smallTile} key={app.id}>
-          <AnimatedLink href={dossierHref(app.id, "#dossier")}><strong>{app.offer.title}</strong></AnimatedLink>
-          <p>{app.offer.employer} · {app.status}</p>
-          <div className={styles.row}><a href={app.offer.url} target="_blank" rel="noopener noreferrer">Annonce</a>
-            <AnimatedLink href={dossierHref(app.id, "&onglet=documents#career-documents")}>Documents</AnimatedLink>
-            <button type="button" aria-label="Retirer cette offre des favoris" onClick={() => setFavorite("career", app.id, false)}><Heart size={16} /></button></div>
+          <AnimatedLink href={dossierHref(app.id, "#dossier")}><strong>{t(app.offer.title)}</strong></AnimatedLink>
+          <p>{t(app.offer.employer)} · {t(app.status)}</p>
+          <div className={styles.row}><a href={app.offer.url} target="_blank" rel="noopener noreferrer">{t("Annonce")}</a>
+            <AnimatedLink href={dossierHref(app.id, "&onglet=documents#career-documents")}>{t("Documents")}</AnimatedLink>
+            <button type="button" aria-label={t("Retirer cette offre des favoris")} onClick={() => setFavorite("career", app.id, false)}><Heart size={16} /></button></div>
         </article>)} />
-      <Section title="Mes logements" icon={<House size={23} aria-hidden="true" />} empty="Enregistre une annonce dans Logement."
+      <Section title={t("Mes logements")} icon={<House size={23} aria-hidden="true" />} empty="Enregistre une annonce dans Logement."
         items={homes.map(({ id, listing }) => <article className={styles.smallTile} key={id}>
           <AnimatedLink href={"/rubriques/logement#" + encodeURIComponent(homeAnchor(listing))}><strong>{listing.title}</strong></AnimatedLink>
-          <p>{[listing.location, listing.price === undefined ? undefined : listing.price + " € / mois",
-            listing.surface === undefined ? undefined : listing.surface + " m²"].filter(Boolean).join(" · ")}</p>
-          <div className={styles.row}><a href={listing.url} target="_blank" rel="noopener noreferrer">Annonce</a>
-            <button type="button" aria-label="Retirer ce logement des favoris" onClick={() => setFavorite("housing", id, false)}><Heart size={16} /></button></div>
+          <p>{t([listing.location, listing.price === undefined ? undefined : listing.price + " € / mois",
+            listing.surface === undefined ? undefined : listing.surface + " m²"].filter(Boolean).join(" · "))}</p>
+          <div className={styles.row}><a href={listing.url} target="_blank" rel="noopener noreferrer">{t("Annonce")}</a>
+            <button type="button" aria-label={t("Retirer ce logement des favoris")} onClick={() => setFavorite("housing", id, false)}><Heart size={16} /></button></div>
         </article>)} />
     </div>
-    {doneTasks.length > 0 && <details className={styles.reminderPanel + " world-note"}><summary>Terminées ({doneTasks.length})</summary>
+    {doneTasks.length > 0 && <details className={styles.reminderPanel + " world-note"}><summary>{t("Terminées (")}{t(doneTasks.length)})</summary>
       <div className={styles.stack}>{doneTasks.map((task) => <TaskRow key={task.id} task={task} compact favorite />)}</div>
     </details>}
   </section>;

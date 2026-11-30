@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "../lib/i18n/client";
 import type { ReactNode } from "react";
 import type { CapyMood, CapyRole } from "../lib/capy-assets";
 import { PaintedNavigation } from "./animated-nav";
@@ -27,23 +30,24 @@ type CapyHeroProps = {
 export function CapyHero({
   page, scene, accent, id, first, second, kicker, description, accessibleTitle, role, mood, ornament, sceneAction, portals, children,
 }: CapyHeroProps) {
+  const t = useT();
   const illustrated = Object.hasOwn(botanicalArtwork, scene);
   return (
     <section className="hero" data-page={page} data-scene={scene} data-illustrated={illustrated} data-accent={accent} aria-labelledby={id}>
       <div className="hero-copy">
-        <p className="hero-kicker">{ornament && <span aria-hidden="true">{ornament}</span>}{kicker}</p>
-        <KineticHeading id={id} first={first} second={second} accessibleTitle={accessibleTitle} />
-        <p className="hero-summary">{description}</p>
-        {children && <div className="hero-actions">{children}</div>}
+        <p className="hero-kicker">{ornament && <span aria-hidden="true">{t(ornament)}</span>}{t(kicker)}</p>
+        <KineticHeading id={id} first={t(first)} second={t(second)} accessibleTitle={t(accessibleTitle)} />
+        <p className="hero-summary">{t(description)}</p>
+        {children && <div className="hero-actions">{t(children)}</div>}
         <PaintedNavigation scene={scene} />
       </div>
       <div className="hero-scene">
         {!illustrated && <div className="hero-character" aria-hidden="true">
           {page === "module" ? <RubricCappy scene={scene} hero /> : <CapyMascot role={role} mood={mood} size="hero" eager />}
         </div>}
-        {sceneAction}
+        {t(sceneAction)}
       </div>
-      {portals}
+      {t(portals)}
       <PaintedNavigation scene={scene} dock />
     </section>
   );

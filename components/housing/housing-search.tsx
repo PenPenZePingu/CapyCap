@@ -1,4 +1,7 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+import type { getCopy } from "../../lib/i18n/translate";
+
 
 import { answerWatchChat, type WatchChatState } from "../../lib/career/watch-client";
 
@@ -98,23 +101,24 @@ async function api<T>(body: object, signal?: AbortSignal): Promise<T> {
   return data;
 }
 
-function explain(checks: ReturnType<typeof matchListing>["checks"]) {
+function explain(checks: ReturnType<typeof matchListing>["checks"], t: ReturnType<typeof getCopy>) {
   return checks.length ? checks.map(({ field, result }) =>
-    fields[field] + " — " + ({ yes: "correspond", no: "hors critère", unknown: "à vérifier" })[result]).join(" · ")
+    t(fields[field]) + " — " + t(({ yes: "correspond", no: "hors critère", unknown: "à vérifier" })[result])).join(" · ")
     : "Les critères saisis ne peuvent pas être comparés aux informations de cette offre.";
 }
 
 function ListingMap({ listings }: { listings: Listing[] }) {
+  const t = useT();
   const mapped = listings.filter(({ coordinates }) => coordinates &&
     Math.abs(coordinates.lat) <= 90 && Math.abs(coordinates.lon) <= 180);
   const [active, setActive] = useState("");
   const selected = mapped.find(({ url }) => url === active);
   if (!mapped.length) return null;
-  return <details><summary>Carte des annonces localisées</summary>
+  return <details><summary>{t("Carte des annonces localisées")}</summary>
     <div className={styles.stack}>
-      <p>Choisis une annonce pour charger sa position publiée depuis OpenStreetMap.</p>
-      <div className={styles.row}>{mapped.map(({ url, title }) => <button key={url} type="button" onClick={() => setActive(url)}>{title}</button>)}</div>
-      {selected?.coordinates && <iframe loading="lazy" title={selected.title} className={styles.map} referrerPolicy="no-referrer"
+      <p>{t("Choisis une annonce pour charger sa position publiée depuis OpenStreetMap.")}</p>
+      <div className={styles.row}>{mapped.map(({ url, title }) => <button key={url} type="button" onClick={() => setActive(url)}>{t(title)}</button>)}</div>
+      {selected?.coordinates && <iframe loading="lazy" title={t(selected.title)} className={styles.map} referrerPolicy="no-referrer"
         src={"https://www.openstreetmap.org/export/embed.html?" + new URLSearchParams({
           bbox: [selected.coordinates.lon - .01, selected.coordinates.lat - .01,
             selected.coordinates.lon + .01, selected.coordinates.lat + .01].join(","),
@@ -130,6 +134,7 @@ function subscribeToWatchLink(callback: () => void) {
 }
 
 export function HousingSearch() {
+  const t = useT();
   const watchLink = useSyncExternalStore(subscribeToWatchLink, () => window.location.hash === "#housing-watch", () => false);
   const linkedMode = watchLink ? "watch" : "manual";
   const [searchChoice, setSearchMode] = useState<SearchMode>();
@@ -324,7 +329,7 @@ export function HousingSearch() {
       let reply: string;
       switch (intent.action) {
         case "explain":
-          reply = selected.length && searched ? targets.map(({ item, match }) => item.title + " — " + explain(match.checks)).join("\n")
+          reply = selected.length && searched ? targets.map(({ item, match }) => item.title + " — " + explain(match.checks, t)).join("\n")
             : "Indique le numéro d’une annonce visible.";
           break;
         case "save":
@@ -447,17 +452,17 @@ export function HousingSearch() {
   }
   return <div className={styles.workspace}>
     <div className={styles.messages} aria-live="polite">
-      {notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}
+      {notice && <p>{t(notice)}</p>}{error && <p role="alert">{t(error)}</p>}
       {retry && <button type="button" disabled={busy || locating}
-        onClick={() => void run(async () => { await search(retry); })}>Réessayer la recherche</button>}
+        onClick={() => void run(async () => { await search(retry); })}>{t("Réessayer la recherche")}</button>}
     </div>
     <div className={styles.columns}>
       <section className={styles.searchPanel} aria-labelledby="housing-form-title">
         <div className={styles.panelHeader}>
           <span className={styles.panelIcon}><House size={25} aria-hidden="true" /></span>
-          <h2 id="housing-form-title">Recherche de logement</h2>
+          <h2 id="housing-form-title">{t("Recherche de logement")}</h2>
         </div>
-        <SearchModeSwitch label="Mode de recherche" value={searchMode} onChange={setSearchMode} />
+        <SearchModeSwitch label={t("Mode de recherche")} value={searchMode} onChange={setSearchMode} />
         {searchMode === "watch" ? <HousingWatchSearch watch={watch} initial={criteria.anchor === choices.anchor[0] ? {} : criteria}
           showResults={() => setResultMode("watch")} /> : <form ref={form} onSubmit={(event) => {
           event.preventDefault();
@@ -465,71 +470,71 @@ export function HousingSearch() {
         }}>
           <fieldset disabled={busy || locating} className={styles.stack}>
             {groups.map(([group, groupFields], index) => index === 0 ?
-              <fieldset key={group}><legend>{group}</legend><div className={styles.formGrid}>
+              <fieldset key={group}><legend>{t(group)}</legend><div className={styles.formGrid}>
                 {groupFields.map((field) => <HousingField key={field} field={field} criteria={criteria} onChange={(value) => update(field, value)} />)}
               </div></fieldset> :
-              <details key={group} open={index <= 2 ? true : undefined}><summary>{group}</summary><div className={styles.formGrid}>
+              <details key={group} open={index <= 2 ? true : undefined}><summary>{t(group)}</summary><div className={styles.formGrid}>
                 {groupFields.map((field) => <HousingField key={field} field={field} criteria={criteria} onChange={(value) => update(field, value)} />)}
               </div></details>)}
-            <details><summary>Préférences flexibles</summary><div className={styles.formGrid}>
-              <p>Coche les critères flexibles. Les autres servent à écarter les incompatibilités confirmées.</p>
+            <details><summary>{t("Préférences flexibles")}</summary><div className={styles.formGrid}>
+              <p>{t("Coche les critères flexibles. Les autres servent à écarter les incompatibilités confirmées.")}</p>
               {optionalFields.filter((field) => criteria[field]).map((field) =>
                 <label key={field} className={styles.check}><input type="checkbox" checked={flexible.has(field)} onChange={(event) => {
                   if (event.target.checked) flexible.add(field); else flexible.delete(field);
                   update("preferred", [...flexible].join(","));
-                }} /> {fields[field]}</label>)}
+                }} /> {t(fields[field])}</label>)}
             </div></details>
             <SearchButton searching={searching} disabled={busy || locating} />
             <div className={styles.row}>
               {locationAllowed
-                ? <button type="button" onClick={() => setConsent(true)}><LocateFixed size={17} aria-hidden="true" /> Rechercher près de moi</button>
-                : <SettingsButton label="Régler la localisation" />}
-              <button type="button" onClick={storeCriteria}>Enregistrer mes préférences</button>
+                ? <button type="button" onClick={() => setConsent(true)}><LocateFixed size={17} aria-hidden="true" />{t(" Rechercher près de moi")}</button>
+                : <SettingsButton label={t("Régler la localisation")} />}
+              <button type="button" onClick={storeCriteria}>{t("Enregistrer mes préférences")}</button>
             </div>
           </fieldset>
-          {locationAllowed && consent && <div className={styles.note} role="group" aria-label="Autorisation de localisation">
-            <p>Veux-tu que j’utilise ta localisation approximative pour chercher des logements près de toi ? CapyCap arrondit ta position dans le navigateur et la transmet à l’IGN pour trouver ta commune en France. Tavily reçoit le nom de la commune quand tu recherches. Groq le reçoit si tu utilises le chat. Tu peux aussi saisir une ville.</p>
+          {locationAllowed && consent && <div className={styles.note} role="group" aria-label={t("Autorisation de localisation")}>
+            <p>{t("Veux-tu que j’utilise ta localisation approximative pour chercher des logements près de toi ? CapyCap arrondit ta position dans le navigateur et la transmet à l’IGN pour trouver ta commune en France. Tavily reçoit le nom de la commune quand tu recherches. Groq le reçoit si tu utilises le chat. Tu peux aussi saisir une ville.")}</p>
             <div className={styles.row}>
-              <button type="button" onClick={locate}>Autoriser ma localisation</button>
+              <button type="button" onClick={locate}>{t("Autoriser ma localisation")}</button>
               <button type="button" onClick={() => {
                 setConsent(false);
                 form.current?.querySelector<HTMLInputElement>('input[name="city"]')?.focus();
-              }}>Non merci, saisir une ville</button>
+              }}>{t("Non merci, saisir une ville")}</button>
             </div>
           </div>}
-          {locating && <p role="status">Recherche de ta commune…</p>}
-          {(approximate || locating) && <button type="button" onClick={clearLocation}>Effacer ma localisation</button>}
+          {locating && <p role="status">{t("Recherche de ta commune…")}</p>}
+          {(approximate || locating) && <button type="button" onClick={clearLocation}>{t("Effacer ma localisation")}</button>}
           {criteria.anchor === choices.anchor[1] && criteria.reference?.trim() && <div className={styles.note}>
-            <p>CapyCap peut envoyer l’adresse de ton point de référence à l’IGN pour vérifier le rayon à vol d’oiseau. Indique le numéro, la rue et le code postal.</p>
+            <p>{t("CapyCap peut envoyer l’adresse de ton point de référence à l’IGN pour vérifier le rayon à vol d’oiseau. Indique le numéro, la rue et le code postal.")}</p>
             <button disabled={busy || locating} type="button" onClick={() => void run(async () => {
               const address = criteria.reference?.trim();
               if (!address) return;
               const point = await api<Coordinates>({ action: "reference", consent: true, reference: address });
               setCampus({ address, point });
               setNotice("Point de référence confirmé. Lance la recherche pour appliquer le rayon.");
-            })}>Autoriser la vérification de l’adresse</button>
+            })}>{t("Autoriser la vérification de l’adresse")}</button>
           </div>}
-          {(criteria.radius || criteria.reference || criteria.commute) && <p>Le rayon est calculé à vol d’oiseau lorsque les deux points sont connus. Les temps de trajet restent à vérifier.</p>}
+          {(criteria.radius || criteria.reference || criteria.commute) && <p>{t("Le rayon est calculé à vol d’oiseau lorsque les deux points sont connus. Les temps de trajet restent à vérifier.")}</p>}
         </form>}
       </section>
       <section className={styles.chatPanel} aria-labelledby="housing-chat-title">
         <div className={styles.panelHeader}>
           <PaintedAvatar scene="logement" />
-          <h2 id="housing-chat-title">Parle logement avec Cappy</h2>
+          <h2 id="housing-chat-title">{t("Parle logement avec Cappy")}</h2>
         </div>
-        <p>Décris ta recherche, change ton budget ou demande pourquoi une annonce te correspond.</p>
+        <p>{t("Décris ta recherche, change ton budget ou demande pourquoi une annonce te correspond.")}</p>
         <div className={styles.transcript} aria-live="polite">{turns.map((turn, index) => <div className={styles.note} key={index}>
-          <p><strong>Toi</strong> — {turn.question}</p><p><strong>Cappy</strong> — {turn.reply}</p>
+          <p><strong>{t("Toi")}</strong> — {t(turn.question)}</p><p><strong>Cappy</strong> — {t(turn.reply)}</p>
         </div>)}</div>
         <form onSubmit={ask}>
-          <label>Ton message<textarea maxLength={1000} value={question} onChange={(event) => setQuestion(event.target.value)} /></label>
-          <button className={styles.primary} disabled={busy || locating || !question.trim()} type="submit">Envoyer à Cappy</button>
+          <label>{t("Ton message")}<textarea maxLength={1000} value={question} onChange={(event) => setQuestion(event.target.value)} /></label>
+          <button className={styles.primary} disabled={busy || locating || !question.trim()} type="submit">{t("Envoyer à Cappy")}</button>
         </form>
         {pending.length > 0 && <div className={styles.note}>
-          <p>Ajouter aux favoris</p><ul>{pending.map((item) => <li key={item.url}>{item.title}</li>)}</ul>
+          <p>{t("Ajouter aux favoris")}</p><ul>{pending.map((item) => <li key={item.url}>{item.title}</li>)}</ul>
           <div className={styles.row}>
-            <button type="button" onClick={() => save(pending)}>Confirmer</button>
-            <button type="button" onClick={() => setPending([])}>Annuler</button>
+            <button type="button" onClick={() => save(pending)}>{t("Confirmer")}</button>
+            <button type="button" onClick={() => setPending([])}>{t("Annuler")}</button>
           </div>
         </div>}
       </section>
@@ -537,96 +542,95 @@ export function HousingSearch() {
     <section className={styles.resultsPanel} id="housing-watch" aria-labelledby="housing-results-title"
       aria-busy={resultMode === "manual" ? searching : watch.busy}>
       <div className={styles.resultsHeader}>
-        <h2 id="housing-results-title">Résultats logement</h2>
-        <SearchModeSwitch label="Source des résultats" value={resultMode} onChange={setResultMode} />
+        <h2 id="housing-results-title">{t("Résultats logement")}</h2>
+        <SearchModeSwitch label={t("Source des résultats")} value={resultMode} onChange={setResultMode} />
       </div>
       {resultMode === "watch" ? <HousingWatchResults watch={watch} favorite={isFavorite}
         compared={(item) => compare.some((listing) => sameListing(listing, item))}
         toggleFavorite={toggleFavorite} toggleCompare={toggleComparison} /> : searched ? <>
       <div className={styles.resultsHeader}>
-        <h3>{searched.city || searched.area}</h3>
-        <p className={styles.counter} role="status">{ordered.length} annonce{ordered.length !== 1 ? "s" : ""}</p>
+        <h3>{t(searched.city || searched.area)}</h3>
+        <p className={styles.counter} role="status">{t(ordered.length)}{t(" annonce")}{t(ordered.length !== 1 ? "s" : "")}</p>
       </div>
-      <div className={styles.refiners} aria-label="Filtres des annonces trouvées">
+      <div className={styles.refiners} aria-label={t("Filtres des annonces trouvées")}>
         <div className={styles.panelHeader}>
           <SlidersHorizontal size={20} aria-hidden="true" />
-          <h3>Affiner les annonces trouvées</h3>
+          <h3>{t("Affiner les annonces trouvées")}</h3>
         </div>
         <fieldset disabled={busy || locating} className={styles.stack}>
           <HousingField field="exactRooms" criteria={refinements} onChange={(value) => applyFilters({ exactRooms: value })} local />
-          <details><summary>Budget, quartier et autres filtres</summary>
+          <details><summary>{t("Budget, quartier et autres filtres")}</summary>
             <div className={styles.filterGrid}>
               {refineFields.map((field) => <HousingField key={field} field={field}
                 criteria={{ ...searched, ...refinements, [field]: refinements[field] ?? "" }}
                 onChange={(value) => applyFilters({ [field]: value })} local />)}
             </div>
           </details>
-          <Choices label="Trier par" value={sort} onChange={setSort} options={sorts} noClear />
+          <Choices label={t("Trier par")} value={sort} onChange={setSort} options={sorts} noClear />
           <div className={styles.row}>
-            <button type="button" disabled={!hasFilters} onClick={clearFilters}>Effacer les filtres</button>
-            <button className={styles.primary} type="button" onClick={() => void run(async () => { await search(criteria); })}>
-              Relancer la recherche Web <ArrowUpRight size={16} aria-hidden="true" />
+            <button type="button" disabled={!hasFilters} onClick={clearFilters}>{t("Effacer les filtres")}</button>
+            <button className={styles.primary} type="button" onClick={() => void run(async () => { await search(criteria); })}>{t("Relancer la recherche Web ")}<ArrowUpRight size={16} aria-hidden="true" />
             </button>
           </div>
         </fieldset>
       </div>
       {visible.length > 0 && <div className={styles.stack}>
-        <details><summary>Comment les annonces sont classées</summary><p>Le tri privilégie les critères impératifs confirmés, puis les préférences flexibles. Les filtres locaux gardent uniquement les annonces dont les critères filtrés sont confirmés.</p></details>
-        <div className={cards.gallery} aria-label="Galerie des annonces">{visible.map(({ item, match }, index) => {
+        <details><summary>{t("Comment les annonces sont classées")}</summary><p>{t("Le tri privilégie les critères impératifs confirmés, puis les préférences flexibles. Les filtres locaux gardent uniquement les annonces dont les critères filtrés sont confirmés.")}</p></details>
+        <div className={cards.gallery} aria-label={t("Galerie des annonces")}>{visible.map(({ item, match }, index) => {
           const favorite = stored.favorites.find(({ listing }) => sameListing(listing, item));
           const compared = compare.some((listing) => sameListing(listing, item));
           const quality = match.unknown ? "Informations à vérifier" : match.checks.every(({ result }) => result === "yes") ?
             "Correspondance élevée" : "Correspondance partielle";
           return <ListingCard key={item.id ?? item.url} listing={item} position={index + 1} favorite={Boolean(favorite)} compared={compared}
-            quality={quality} explanation={explain(match.checks)}
+            quality={quality} explanation={explain(match.checks, t)}
             onFavorite={() => favorite ? changeFavorite(favorite.listing.url, null) : save([item])}
             onCompare={() => toggleComparison(item)} />;
         })}</div>
-        {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>Voir plus</button>}
+        {limit < ordered.length && <button type="button" onClick={() => setLimit((value) => value + pageSize)}>{t("Voir plus")}</button>}
         <ListingMap listings={visible.map(({ item }) => item)} />
       </div>}
       <HousingLeads leads={results.leads} headingId="housing-leads-title" favorite={isFavorite} toggleFavorite={toggleFavorite} />
-      </> : <p>Lance une recherche manuelle pour afficher ses résultats ici.</p>}
+      </> : <p>{t("Lance une recherche manuelle pour afficher ses résultats ici.")}</p>}
     </section>
     {compare.length > 0 && <section className="module-card" aria-labelledby="housing-compare-title">
-      <h2 id="housing-compare-title">Comparer les logements ({compare.length}/3)</h2>
+      <h2 id="housing-compare-title">{t("Comparer les logements (")}{t(compare.length)}/3)</h2>
       <div className={styles.table}><table>
-        <thead><tr><th scope="col">Critère</th>{compare.map((item) => <th key={item.url} scope="col">
-          {item.title} <button type="button" onClick={() => setCompare((old) => old.filter((listing) => !sameListing(listing, item)))}>Retirer</button>
+        <thead><tr><th scope="col">{t("Critère")}</th>{compare.map((item) => <th key={item.url} scope="col">
+          {item.title} <button type="button" onClick={() => setCompare((old) => old.filter((listing) => !sameListing(listing, item)))}>{t("Retirer")}</button>
         </th>)}</tr></thead>
-        <tbody>{listingFacts(compare[0]).map(([name], index) => <tr key={name}><th scope="row">{name}</th>
-          {compare.map((item) => <td key={item.url}>{listingFacts(item)[index][1]}</td>)}</tr>)}</tbody>
+        <tbody>{listingFacts(compare[0], t.formatLocale).map(([name], index) => <tr key={name}><th scope="row">{t(name)}</th>
+          {compare.map((item) => <td key={item.url}>{t(listingFacts(item, t.formatLocale)[index][1])}</td>)}</tr>)}</tbody>
       </table></div>
     </section>}
     <section className="module-card" aria-labelledby="housing-favorites-title">
-      <h2 id="housing-favorites-title">Mes logements favoris</h2>
-      <p>Favoris et préférences sont enregistrés sur ce navigateur. Retrouve tes logements aussi sur l’accueil.</p>
-      {Object.keys(stored.criteria).length > 0 && <details><summary>Mes préférences enregistrées</summary>
+      <h2 id="housing-favorites-title">{t("Mes logements favoris")}</h2>
+      <p>{t("Favoris et préférences sont enregistrés sur ce navigateur. Retrouve tes logements aussi sur l’accueil.")}</p>
+      {Object.keys(stored.criteria).length > 0 && <details><summary>{t("Mes préférences enregistrées")}</summary>
         <div className={styles.stack}>
           <dl>{Object.entries(stored.criteria).filter(([field]) => field !== "preferred").map(([field, value]) =>
-            <div key={field} style={{ display: "contents" }}><dt>{fields[field as Field]}</dt><dd>{value}</dd></div>)}</dl>
+            <div key={field} style={{ display: "contents" }}><dt>{t(fields[field as Field])}</dt><dd>{t(value)}</dd></div>)}</dl>
           <div className={styles.row}>
             <button disabled={busy || locating} type="button" onClick={() => void run(async () => {
               clearLocation(); setDraft(stored.criteria); await search(stored.criteria);
-            })}>Relancer la recherche</button>
+            })}>{t("Relancer la recherche")}</button>
             <button type="button" onClick={() => {
               try { writeStored({ ...getStored(), criteria: {} }); setNotice("Préférences enregistrées effacées."); }
               catch { setError("Le navigateur n’a pas pu effacer les préférences."); }
-            }}>Effacer les préférences</button>
+            }}>{t("Effacer les préférences")}</button>
           </div>
         </div>
       </details>}
-      {stored.favorites.length === 0 && <p>Tu n’as encore aucun logement favori.</p>}
+      {stored.favorites.length === 0 && <p>{t("Tu n’as encore aucun logement favori.")}</p>}
       <div className={styles.cards}>{stored.favorites.map(({ listing, status, rating }) =>
         <article id={homeAnchor(listing)} className={styles.note + " " + styles.stack} key={listing.url}>
           <h3>{listing.title}</h3>
-          <a href={listing.url} target="_blank" rel="noopener noreferrer">{listing.leadKind ? "Ouvrir la piste" : "Voir l’annonce"} · {listing.source}</a>
-          <Choices label="Suivi" value={status} noClear options={statuses.map((value) => ({ label: value, value }))}
+          <a href={listing.url} target="_blank" rel="noopener noreferrer">{t(listing.leadKind ? "Ouvrir la piste" : "Voir l’annonce")} · {t(listing.source)}</a>
+          <Choices label={t("Suivi")} value={status} noClear options={statuses.map((value) => ({ label: value, value }))}
             onChange={(value) => changeFavorite(listing.url, { status: value as Favorite["status"] })} />
-          <Choices label="Note" value={String(rating)} noClear
+          <Choices label={t("Note")} value={String(rating)} noClear
             options={[0, 1, 2, 3, 4, 5].map((value) => ({ label: value ? value + "/5" : "Sans note", value: String(value) }))}
             onChange={(value) => changeFavorite(listing.url, { rating: Number(value) })} />
-          <button type="button" onClick={() => changeFavorite(listing.url, null)}>Retirer ce favori</button>
+          <button type="button" onClick={() => changeFavorite(listing.url, null)}>{t("Retirer ce favori")}</button>
         </article>)}</div>
     </section>
   </div>;

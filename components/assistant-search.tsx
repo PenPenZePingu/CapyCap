@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import { Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -40,28 +42,29 @@ function searchWords(value: string) {
 }
 
 function SectionPointers({ question, source, reply = "" }: { question: string; source: ReplySource; reply?: string }) {
+  const t = useT();
   if (/^Veille (?:logement|stages et emplois) (?:activée|désactivée)/.test(reply)) {
-    return reply.startsWith("Veille logement") ? <Link href={housingWatchHref}>Voir la veille logement</Link> :
-      <Link href={watchHref}>Voir la veille stages et emplois</Link>;
+    return reply.startsWith("Veille logement") ? <Link href={housingWatchHref}>{t("Voir la veille logement")}</Link> :
+      <Link href={watchHref}>{t("Voir la veille stages et emplois")}</Link>;
   }
   if (watchCommand(question)) {
     const kind = watchKind(question);
-    if (kind) return <Link href={kind === "housing" ? housingWatchHref : watchHref}>Voir la veille</Link>;
+    if (kind) return <Link href={kind === "housing" ? housingWatchHref : watchHref}>{t("Voir la veille")}</Link>;
     return null;
   }
-  if (source === "project") return <Link href="/rubriques/mobilite#mobility-checklist-title">Ouvrir ma checklist</Link>;
+  if (source === "project") return <Link href="/rubriques/mobilite#mobility-checklist-title">{t("Ouvrir ma checklist")}</Link>;
 
   const questionWords = searchWords(question);
   const matches = sections.filter((section) => {
-    const sectionWords = searchWords(section.title + " " + section.keywords);
+    const sectionWords = searchWords(section.title + " " + section.keywords + (t.locale === "en" ? " " + t(section.title) + " " + t(section.keywords) : ""));
     return questionWords.some((word) => sectionWords.includes(word));
   });
 
   if (matches.length === 0) return null;
   return (
-    <ul aria-label="Rubriques liées">
+    <ul aria-label={t("Rubriques liées")}>
       {matches.map(({ slug, title }) => (
-        <li key={slug}><Link href={"/rubriques/" + slug}>{title}</Link></li>
+        <li key={slug}><Link href={"/rubriques/" + slug}>{t(title)}</Link></li>
       ))}
     </ul>
   );
@@ -84,24 +87,25 @@ function Reply({ text, source, citations, streaming = false }: {
   citations?: Citation[];
   streaming?: boolean;
 }) {
+  const t = useT();
   return (
     <div className="assistant-turn">
       <PaintedAvatar />
       <div className="assistant-message" data-bubble="cloud" aria-live={streaming ? "off" : undefined} data-source={source}>
         <strong className="conversation-source">
-          {source === "project" ? "Données du projet" : "Proposition IA · à vérifier"}
+          {t(source === "project" ? "Données du projet" : "Proposition IA · à vérifier")}
         </strong>
-        <ChatReplyText text={text} />
+        <ChatReplyText text={t(text)} />
         {citations && (
           <div className="conversation-citations">
-            <strong>Résultats de recherche Web</strong>
+            <strong>{t("Résultats de recherche Web")}</strong>
             {citations.length > 0 ? (
               <ol>
                 {citations.map(({ title, url }) => (
-                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{title}</a></li>
+                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{t(title)}</a></li>
                 ))}
               </ol>
-            ) : <p>Aucune source exploitable pour cette recherche.</p>}
+            ) : <p>{t("Aucune source exploitable pour cette recherche.")}</p>}
           </div>
         )}
       </div>
@@ -110,6 +114,7 @@ function Reply({ text, source, citations, streaming = false }: {
 }
 
 export function AssistantSearch() {
+  const t = useT();
   const panel = useHomeCappyPanel();
   const sounds = useChatSounds();
   const [query, setQuery] = useState("");
@@ -242,46 +247,46 @@ export function AssistantSearch() {
       <div className="conversation-heading">
         <div className="conversation-heading-row">
           <span className="conversation-avatar" data-mood={mood}><PaintedAvatar /></span>
-          <h2 id="assistant-title">Discuter avec Cappy</h2>
+          <h2 id="assistant-title">{t("Discuter avec Cappy")}</h2>
           <div className="conversation-actions">
-            <button type="button" aria-label="Sons du chat" aria-pressed={sounds.enabled}
+            <button type="button" aria-label={t("Sons du chat")} aria-pressed={sounds.enabled}
               onClick={() => sounds.setEnabled(!sounds.enabled)}>
               <SoundIcon size={18} aria-hidden="true" />
             </button>
-            {panel.open && <button type="button" aria-label="Fermer la conversation" onClick={() => panel.close()}>
+            {panel.open && <button type="button" aria-label={t("Fermer la conversation")} onClick={() => panel.close()}>
               <X size={21} aria-hidden="true" />
             </button>}
           </div>
         </div>
-        <p>IA avec GroqCloud. Confirme les informations administratives auprès de l’organisme compétent.</p>
+        <p>{t("IA avec GroqCloud. Confirme les informations administratives auprès de l’organisme compétent.")}</p>
         {panel.open && <details className="conversation-summary">
-          <summary>Mon point avec Cappy</summary>
+          <summary>{t("Mon point avec Cappy")}</summary>
           <CappySummary />
         </details>}
       </div>
-      <div className="conversation-feed" role="log" aria-label="Conversation avec Cappy" tabIndex={0} ref={feed}
+      <div className="conversation-feed" role="log" aria-label={t("Conversation avec Cappy")} tabIndex={0} ref={feed}
         onScroll={({ currentTarget }) => {
           lastFeedTop.current = currentTarget.scrollTop;
           followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 45;
         }}>
         <div className="assistant-turn"><PaintedAvatar />
-          <p className="assistant-message" data-bubble="cloud">Salut, moi c’est Cappy ! Dis-moi ce que tu prépares ou demande-moi où en est ta checklist.</p>
+          <p className="assistant-message" data-bubble="cloud">{t("Salut, moi c’est Cappy ! Dis-moi ce que tu prépares ou demande-moi où en est ta checklist.")}</p>
         </div>
         {turns.map(({ id, question, reply, source, citations }) => (
           <div className="contents" key={id}>
-            <p className="student-message"><span className="sr-only">Toi. </span>{question}</p>
-            <Reply text={reply} source={source} citations={citations} />
+            <p className="student-message"><span className="sr-only">{t("Toi. ")}</span>{t(question)}</p>
+            <Reply text={t(reply)} source={source} citations={citations} />
             <div className="conversation-pointers"><SectionPointers question={question} source={source} reply={reply} /></div>
           </div>
         ))}
         {pending && (
           <div className="contents">
-            <p className="student-message"><span className="sr-only">Toi. </span>{pending.question}</p>
-            {pending.reply && <Reply text={pending.reply} source={pending.source} citations={pending.citations} streaming />}
+            <p className="student-message"><span className="sr-only">{t("Toi. ")}</span>{t(pending.question)}</p>
+            {pending.reply && <Reply text={t(pending.reply)} source={pending.source} citations={pending.citations} streaming />}
             {pending.error && (
               <div className="assistant-message conversation-error" role="alert">
-                <p>{pending.error}{pending.reply ? " La réponse affichée est partielle." : ""}</p>
-                <button type="button" className="sticker-button" onClick={() => { void ask(pending.question, pending.web); }}>Réessayer</button>
+                <p>{t(pending.error)}{t(pending.reply ? " La réponse affichée est partielle." : "")}</p>
+                <button type="button" className="sticker-button" onClick={() => { void ask(pending.question, pending.web); }}>{t("Réessayer")}</button>
                 <SectionPointers question={pending.question} source={pending.source} />
               </div>
             )}
@@ -291,26 +296,26 @@ export function AssistantSearch() {
       <div className="conversation-controls">
         {busy && (
           <div className="conversation-state">
-            <p role="status">{pending.source === "project" ? "Lecture du projet…" : pending.reply ? "Cappy écrit…" : pending.web ? "Cappy prépare la réponse avec recherche Web…" : "Cappy prépare sa réponse…"}</p>
-            <button type="button" className="sticker-button" onClick={() => inflight.current?.abort()}>Arrêter</button>
+            <p role="status">{t(pending.source === "project" ? "Lecture du projet…" : pending.reply ? "Cappy écrit…" : pending.web ? "Cappy prépare la réponse avec recherche Web…" : "Cappy prépare sa réponse…")}</p>
+            <button type="button" className="sticker-button" onClick={() => inflight.current?.abort()}>{t("Arrêter")}</button>
           </div>
         )}
-        {storageWarning && <p role="status">Le stockage du navigateur est indisponible. L’historique reste accessible jusqu’au rechargement.</p>}
-        <div className="prompt-stickers" role="group" aria-label="Suggestions de questions">
+        {storageWarning && <p role="status">{t("Le stockage du navigateur est indisponible. L’historique reste accessible jusqu’au rechargement.")}</p>}
+        <div className="prompt-stickers" role="group" aria-label={t("Suggestions de questions")}>
           {suggestions.map((suggestion) => (
-            <button key={suggestion} type="button" disabled={busy} onClick={() => { void ask(suggestion); }}>{suggestion}</button>
+            <button key={suggestion} type="button" disabled={busy} onClick={() => { void ask(suggestion); }}>{t(suggestion)}</button>
           ))}
         </div>
         <label className="conversation-web">
           <input type="checkbox" checked={web} disabled={busy} onChange={(event) => setWeb(event.target.checked)} />
-          <span>Rechercher sur le Web <small>Seule la question est envoyée à Tavily.</small></span>
+          <span>{t("Rechercher sur le Web ")}<small>{t("Seule la question est envoyée à Tavily.")}</small></span>
         </label>
-        <form onSubmit={submit} className="conversation-form" aria-label="Envoyer une question à Cappy">
-          <label className="sr-only" htmlFor="assistant-query">Ta question pour Cappy</label>
+        <form onSubmit={submit} className="conversation-form" aria-label={t("Envoyer une question à Cappy")}>
+          <label className="sr-only" htmlFor="assistant-query">{t("Ta question pour Cappy")}</label>
           <input ref={composer} id="assistant-query" type="search" value={query}
-            onChange={(event) => setQuery(event.target.value)} placeholder="Ex. trouver un stage à Lyon"
+            onChange={(event) => setQuery(event.target.value)} placeholder={t("Ex. trouver un stage à Lyon")}
             autoComplete="off" maxLength={maxQuestionLength} required />
-          <button type="submit" className="sticker-button sticker-button-ink" disabled={busy || !query.trim()}>Envoyer</button>
+          <button type="submit" className="sticker-button sticker-button-ink" disabled={busy || !query.trim()}>{t("Envoyer")}</button>
         </form>
       </div>
     </>
@@ -334,14 +339,14 @@ export function AssistantSearch() {
           panel.close(false);
         }
       }}>
-      {conversation}
+      {t(conversation)}
     </dialog>;
   }
 
   return (
     <section id="assistant" className="conversation painted-chapter painted-chat" aria-labelledby="assistant-title">
       <ChapterScenery scene="candidatures" />
-      {conversation}
+      {t(conversation)}
     </section>
   );
 }

@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -36,6 +38,7 @@ export function useLiquidNavigation() {
 }
 
 export function MotionProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const currentPath = useRef(pathname);
@@ -139,7 +142,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     <NavigationContext.Provider value={request}>
       <div className="liquid-content" data-revealing={overlay?.phase === "reveal" ? true : undefined}
         inert={overlay ? true : undefined} style={overlay ? { paddingInlineEnd: overlay.transition.scrollbar } : undefined}>
-        {children}
+        {t(children)}
       </div>
       {overlay && <LiquidPageTransition key={overlay.transition.key} phase={overlay.phase} accent={overlay.transition.accent} />}
     </NavigationContext.Provider>

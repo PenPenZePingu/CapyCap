@@ -81,3 +81,13 @@ Sous Windows, utilise `npm.cmd` si PowerShell bloque `npm`. Le cache de build es
 | `components/assistant-search.tsx` | Chat et sources Web |
 | `components/browser-data-transfer.tsx` | Import et export dans le navigateur |
 | `app/liquid-pop.css` | Style et transitions Liquid Pop |
+
+## English and French
+
+English is the default. Change the language in **Settings → Preferences**. The language cookie is separate from browser data and keeps the same URLs, document settings and saved records. Translation keys use the French source copy and English equivalents are in `lib/i18n/en.json`. Add copy at its display boundary and keep stored values, provider data and API keys canonical.
+
+Run the localization smoke tests against a running instance.
+
+```bash
+CAPPY_TEST_ORIGIN=http://127.0.0.1:3000 node --test tests/localization.test.mjs
+```
