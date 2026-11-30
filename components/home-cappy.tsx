@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import { CalendarDays, CircleCheck, ClipboardList, Compass, FileText, Heart } from "lucide-react";
 import { useInView } from "motion/react";
@@ -13,6 +15,7 @@ import { AnimatedLink } from "./animated-link";
 import { PaintedAvatar } from "./botanical-artwork";
 
 export function CappySummary() {
+  const t = useT();
   const workspace = useWorkspace();
   const plan = readPlan(useSyncExternalStore(subscribeToPlan, getPlanSnapshot, getServerPlanSnapshot));
   const progress = plan ? getMobilityProgress(plan) : undefined;
@@ -39,27 +42,27 @@ export function CappySummary() {
   const favoritesCount = Object.keys(workspace.favorites).length;
 
   if (!tasks.length && !lastCompleted && !progress && !upcoming && !overdue && !recentApplication && !recentDocument && !favoritesCount) {
-    return <p className="cappy-summary-bubble">Bienvenue ! Enregistre une offre, un logement ou un projet pour que je puisse te montrer tes prochaines étapes.</p>;
+    return <p className="cappy-summary-bubble">{t("Bienvenue ! Enregistre une offre, un logement ou un projet pour que je puisse te montrer tes prochaines étapes.")}</p>;
   }
 
   return <ul className="cappy-summary-list">
-    {overdue && <li><CalendarDays aria-hidden="true" /><div><strong>Échéance en retard</strong>
-      <AnimatedLink href={overdue.href}>{overdue.title}</AnimatedLink></div></li>}
-    {upcoming && <li><CalendarDays aria-hidden="true" /><div><strong>{describeDeadline(upcoming.due)}</strong>
-      <AnimatedLink href={upcoming.href}>{upcoming.title}</AnimatedLink></div></li>}
-    {priority && <li><ClipboardList aria-hidden="true" /><div><strong>{tasks.length} {tasks.length === 1 ? "tâche à faire" : "tâches à faire"}</strong>
-      <AnimatedLink href={dossierHref(priority.applicationId, "#" + encodeURIComponent(priority.id))}>{priority.title}</AnimatedLink></div></li>}
-    {lastCompleted && <li><CircleCheck aria-hidden="true" /><div><strong>Dernière tâche terminée</strong>
-      <AnimatedLink href={dossierHref(lastCompleted.applicationId, "#" + encodeURIComponent(lastCompleted.id))}>{lastCompleted.title}</AnimatedLink></div></li>}
-    {recentApplication && <li><Heart aria-hidden="true" /><div><strong>{recentApplication.status}</strong>
-      <AnimatedLink href={dossierHref(recentApplication.id, "#dossier")}>{recentApplication.offer.title}</AnimatedLink></div></li>}
-    {recentDocument && <li><FileText aria-hidden="true" /><div><strong>Dernier document mis à jour</strong>
+    {overdue && <li><CalendarDays aria-hidden="true" /><div><strong>{t("Échéance en retard")}</strong>
+      <AnimatedLink href={overdue.href}>{t(overdue.title)}</AnimatedLink></div></li>}
+    {upcoming && <li><CalendarDays aria-hidden="true" /><div><strong>{t(describeDeadline(upcoming.due))}</strong>
+      <AnimatedLink href={upcoming.href}>{t(upcoming.title)}</AnimatedLink></div></li>}
+    {priority && <li><ClipboardList aria-hidden="true" /><div><strong>{t(tasks.length)} {t(tasks.length === 1 ? "tâche à faire" : "tâches à faire")}</strong>
+      <AnimatedLink href={dossierHref(priority.applicationId, "#" + encodeURIComponent(priority.id))}>{t(priority.title)}</AnimatedLink></div></li>}
+    {lastCompleted && <li><CircleCheck aria-hidden="true" /><div><strong>{t("Dernière tâche terminée")}</strong>
+      <AnimatedLink href={dossierHref(lastCompleted.applicationId, "#" + encodeURIComponent(lastCompleted.id))}>{t(lastCompleted.title)}</AnimatedLink></div></li>}
+    {recentApplication && <li><Heart aria-hidden="true" /><div><strong>{t(recentApplication.status)}</strong>
+      <AnimatedLink href={dossierHref(recentApplication.id, "#dossier")}>{t(recentApplication.offer.title)}</AnimatedLink></div></li>}
+    {recentDocument && <li><FileText aria-hidden="true" /><div><strong>{t("Dernier document mis à jour")}</strong>
       <AnimatedLink href={dossierHref(recentDocument.applicationId, "&onglet=documents#career-documents")}>
-        {recentDocument.draft.title || "Voir mes documents"}
+        {t(recentDocument.draft.title || "Voir mes documents")}
       </AnimatedLink></div></li>}
-    {favoritesCount > 0 && <li><Heart aria-hidden="true" /><AnimatedLink href="#rappels">{favoritesCount} {favoritesCount === 1 ? "favori enregistré" : "favoris enregistrés"}</AnimatedLink></li>}
-    {progress && <li><Compass aria-hidden="true" /><div><strong>Mobilité · {progress.destination}</strong>
-      <AnimatedLink href="/rubriques/mobilite#mobility-checklist-title">{progress.done} sur {progress.total} tâches cochées</AnimatedLink></div></li>}
+    {favoritesCount > 0 && <li><Heart aria-hidden="true" /><AnimatedLink href="#rappels">{t(favoritesCount)} {t(favoritesCount === 1 ? "favori enregistré" : "favoris enregistrés")}</AnimatedLink></li>}
+    {progress && <li><Compass aria-hidden="true" /><div><strong>{t("Mobilité · ")}{t(progress.destination)}</strong>
+      <AnimatedLink href="/rubriques/mobilite#mobility-checklist-title">{t(progress.done)}{t(" sur ")}{t(progress.total)}{t(" tâches cochées")}</AnimatedLink></div></li>}
   </ul>;
 }
 
@@ -73,6 +76,7 @@ const HomeCappyContext = createContext<HomeCappyPanel | null>(null);
 const triggerId = "home-cappy-trigger";
 
 export function HomeCappyProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   function close(returnFocus = true) {
@@ -81,7 +85,7 @@ export function HomeCappyProvider({ children }: { children: ReactNode }) {
   }
 
   return <HomeCappyContext.Provider value={{ open, show: () => setOpen(true), close }}>
-    {children}
+    {t(children)}
   </HomeCappyContext.Provider>;
 }
 
@@ -92,6 +96,7 @@ export function useHomeCappyPanel() {
 }
 
 export function HomeCappy() {
+  const t = useT();
   const panel = useHomeCappyPanel();
   const scene = useRef<HTMLDivElement>(null);
   const visible = useInView(scene, { amount: .15 });
@@ -99,7 +104,7 @@ export function HomeCappy() {
   return <div className="home-cappy" ref={scene} data-visible={visible}>
     <button id={triggerId} type="button" className="home-cappy-trigger" aria-haspopup="dialog" aria-expanded={panel.open}
       aria-controls={panel.open ? "cappy-inline-chat" : undefined} onClick={panel.show}>
-      <span><PaintedAvatar /> Parler à Cappy</span>
+      <span><PaintedAvatar />{t(" Parler à Cappy")}</span>
     </button>
   </div>;
 }

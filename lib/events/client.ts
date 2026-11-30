@@ -1,3 +1,5 @@
+import { getCopy } from "../i18n/translate";
+import type { Locale } from "../i18n/locale";
 import { normalizeText } from "../career/dates";
 import { eventDate, eventsPath, type EventCriteria, type EventResults } from "./contract";
 
@@ -36,16 +38,18 @@ export async function eventCriteriaFromChat(question: string, criteria?: Partial
 
 export function eventSearchQuestion(question: string) {
   const text = normalizeText(question);
-  return /\b(?:cherche\w*|trouv\w*|propos\w*|recherche\w*|y a.t.il|quels?|quelles?|montre\w*|je veux|je voudrais|j.aimerais)\b/.test(text) &&
-    /\b(?:evenements?|sorties?|concerts?|expositions?|festivals?|conferences?|spectacles?|tournois?|debats? publics?)\b/.test(text);
+  return /\b(?:cherche\w*|trouv\w*|propos\w*|recherche\w*|y a.t.il|quels?|quelles?|montre\w*|je veux|je voudrais|j.aimerais|find|look for|search|suggest|show)\b/.test(text) &&
+    /\b(?:evenements?|sorties?|concerts?|expositions?|festivals?|conferences?|spectacles?|tournois?|debats? publics?|events?|exhibitions?|gigs?)\b/.test(text);
 }
 
-export function eventSearchReply(result: EventResults) {
-  const items = result.listings.slice(0, 4).map((event) => "- " + event.title + " · " + eventDate(event.start));
+export function eventSearchReply(result: EventResults, locale: Locale = "fr") {
+  const t = getCopy(locale);
+  const items = result.listings.slice(0, 4).map((event) => "- " + event.title + " · " + eventDate(event.start, t.formatLocale));
+  const unit = t(result.listings.length === 1 ? "événement" : "événements");
   const summary = items.length
-    ? `J’ai trouvé ${result.listings.length} événement${result.listings.length > 1 ? "s" : ""} à ${result.criteria.city}.\n\n${items.join("\n")}`
-    : `Je n’ai pas pu confirmer d’événement à ${result.criteria.city} avec ces critères.`;
-  return "Recherche d’événements\n\n" + summary + (result.notice ? "\n\n" + result.notice : "");
+    ? t(`J’ai trouvé ${result.listings.length} ${unit} à ${result.criteria.city}.`) + "\n\n" + items.join("\n")
+    : t(`Je n’ai pas pu confirmer d’événement à ${result.criteria.city} avec ces critères.`);
+  return t("Recherche d’événements") + "\n\n" + summary + (result.notice ? "\n\n" + t(result.notice) : "");
 }
 
 export const eventResultsHref = eventsPath + "#events-results";

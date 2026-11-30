@@ -269,7 +269,8 @@ export async function interpretHousing(question: string, criteria: Criteria, sig
       ...(model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low" } : {}),
       messages: [
         { role: "system", content: [
-          "Parse une commande de recherche logement. Réponds uniquement avec un JSON {action,patch,positions}.",
+          "Parse une commande de recherche logement, en français ou en anglais. Réponds uniquement avec un JSON {action,patch,positions}.",
+          "Exemple: I’m looking for a studio apartment in Lyon for less than €650 per month → action search, city Lyon, type Studio, budget 650. Ne change pas le marché ni les noms des lieux.",
           "action vaut search, filter, explain, save, locate ou help. Utilise filter pour affiner des résultats existants (budget, surface, mobilier, quartier, arrondissement, équipements, accessibilité, disponibilité, pièces exactes) sans nouvelle recherche explicite. Utilise search pour une nouvelle recherche ou un changement de ville, de pays ou de zone. Utilise locate si l’utilisateur demande d’utiliser sa position actuelle. patch est un objet des seuls critères explicitement modifiés; valeurs chaînes. Une suppression explicite utilise la chaîne vide.",
           "Ne déduis pas de critère absent. Tous types signifie effacer type. Un prix sans mention de charges ne change pas charges. positions contient les numéros des résultats visibles (1 à 15).",
           "Exemples: Passe à 850 € → {\"action\":\"filter\",\"patch\":{\"budget\":\"850\"},\"positions\":[]}. Garde les trois premières → {\"action\":\"save\",\"patch\":{},\"positions\":[1,2,3]}.",

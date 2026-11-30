@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import Image from "next/image";
 import { motion } from "motion/react";
@@ -32,9 +34,10 @@ const callout = {
 };
 
 export function LiquidPageTransition({ phase, accent }: LiquidPageTransitionProps) {
+  const t = useT();
   return (
     <div className="liquid-overlay" data-phase={phase} data-accent={accent} style={durationStyles}>
-      <span className="sr-only" role="status">Changement de rubrique</span>
+      <span className="sr-only" role="status">{t("Changement de rubrique")}</span>
       <div className="liquid-paint" aria-hidden="true">
         <div className="liquid-greeting">
           <motion.div className="liquid-cappy" initial={false} animate={jump[phase]}

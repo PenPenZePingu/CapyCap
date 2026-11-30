@@ -1,3 +1,4 @@
+import { localizeApiMessage } from "../i18n/request";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -175,7 +176,7 @@ export async function logout(request: NextRequest, config: Config) {
 }
 
 export function json(body: object, status = 200) {
-  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+  return NextResponse.json(localizeApiMessage(body), { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
 
 export function failure(error: unknown) {

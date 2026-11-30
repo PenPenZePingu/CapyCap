@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "../../lib/i18n/client";
 import { useMemo, useState, type FormEvent } from "react";
 import type { CountryOption } from "../../lib/mobility/countries";
 import {
@@ -26,6 +29,7 @@ type MobilityFormProps = {
 };
 
 export function MobilityForm({ countries, plan, onSave }: MobilityFormProps) {
+  const t = useT();
   const [changes, setChanges] = useState<Partial<Draft>>({});
   const [showError, setShowError] = useState(false);
 
@@ -56,57 +60,57 @@ export function MobilityForm({ countries, plan, onSave }: MobilityFormProps) {
 
   return (
     <section className={"module-card " + styles.panel} aria-labelledby="mobility-form-title">
-      <h2 id="mobility-form-title">Votre dossier</h2>
-      <p className={styles.description}>Ces informations servent à adapter les points à vérifier à votre séjour.</p>
+      <h2 id="mobility-form-title">{t("Votre dossier")}</h2>
+      <p className={styles.description}>{t("Ces informations servent à adapter les points à vérifier à votre séjour.")}</p>
       <form className={styles.form} onSubmit={submit}>
         <div className={styles.formGrid}>
           {countryFields.map(({ name, label }) => (
             <label key={name} className={styles.field}>
-              <span>{label}</span>
+              <span>{t(label)}</span>
               <select name={name} value={fields[name]} onChange={(event) => change(name, event.target.value)} required>
-                <option value="">Choisir un pays</option>
-                {countryOptions}
+                <option value="">{t("Choisir un pays")}</option>
+                {t(countryOptions)}
               </select>
             </label>
           ))}
           <label className={styles.field}>
-            <span>Type de mobilité</span>
+            <span>{t("Type de mobilité")}</span>
             <select name="type" value={fields.type} onChange={(event) => change("type", event.target.value)} required>
-              <option value="">Choisir un type</option>
-              {Object.entries(mobilityTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <option value="">{t("Choisir un type")}</option>
+              {Object.entries(mobilityTypes).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
             </select>
           </label>
           <fieldset className={styles.duration}>
-            <legend>Durée du séjour</legend>
+            <legend>{t("Durée du séjour")}</legend>
             <div>
               <input name="durationAmount" type="number" inputMode="numeric" min={1} step={1} required
                 value={fields.durationAmount} onChange={(event) => change("durationAmount", event.target.value)}
-                aria-label="Nombre de jours, semaines, mois ou années" placeholder="Ex. 4" />
-              <select name="durationUnit" value={fields.durationUnit} aria-label="Unité de durée"
+                aria-label={t("Nombre de jours, semaines, mois ou années")} placeholder={t("Ex. 4")} />
+              <select name="durationUnit" value={fields.durationUnit} aria-label={t("Unité de durée")}
                 onChange={(event) => change("durationUnit", event.target.value)} required>
-                {Object.entries(durationUnits).map(([value, [, label]]) => <option key={value} value={value}>{label}</option>)}
+                {Object.entries(durationUnits).map(([value, [, label]]) => <option key={value} value={value}>{t(label)}</option>)}
               </select>
             </div>
           </fieldset>
           <label className={styles.field}>
-            <span>Date de départ</span>
+            <span>{t("Date de départ")}</span>
             <input name="departure" type="date" value={fields.departure}
               onChange={(event) => change("departure", event.target.value)} required />
           </label>
           <label className={styles.field + " " + styles.fullField}>
-            <span>Établissement ou programme d’accueil <span className={styles.optional}>(facultatif)</span></span>
+            <span>{t("Établissement ou programme d’accueil ")}<span className={styles.optional}>{t("(facultatif)")}</span></span>
             <input name="host" type="text" maxLength={hostMaxLength} value={fields.host}
-              onChange={(event) => change("host", event.target.value)} placeholder="Ex. Université d’accueil" />
+              onChange={(event) => change("host", event.target.value)} placeholder={t("Ex. Université d’accueil")} />
           </label>
         </div>
 
-        {showError && <p className={styles.error} role="alert">Vérifiez le pays, la date et la durée saisis. La durée doit être un nombre entier positif.</p>}
-        {resetsProgress && <p className={styles.warning}>Si vous enregistrez ce nouveau dossier, les tâches repasseront à « À faire ».</p>}
+        {showError && <p className={styles.error} role="alert">{t("Vérifiez le pays, la date et la durée saisis. La durée doit être un nombre entier positif.")}</p>}
+        {resetsProgress && <p className={styles.warning}>{t("Si vous enregistrez ce nouveau dossier, les tâches repasseront à « À faire ».")}</p>}
         <div className={styles.formActions}>
           <button className={styles.primaryButton} type="submit">
-            {plan ? "Mettre à jour la checklist" : "Générer ma checklist"}
+            {t(plan ? "Mettre à jour la checklist" : "Générer ma checklist")}
           </button>
-          <p>Le dossier et les cases cochées sont sauvegardés dans ce navigateur.</p>
+          <p>{t("Le dossier et les cases cochées sont sauvegardés dans ce navigateur.")}</p>
         </div>
       </form>
     </section>

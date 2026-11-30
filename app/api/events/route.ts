@@ -1,3 +1,4 @@
+import { withLocale } from "../../../lib/i18n/request";
 import type { NextRequest } from "next/server";
 import { CanvaError, failure, json, requestObject } from "../../../lib/canva/server";
 import { CareerError } from "../../../lib/career/opportunities";
@@ -23,7 +24,7 @@ function withinQuota(request: NextRequest) {
   return true;
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withLocale(async function(request: NextRequest) {
   try {
     const origin = request.headers.get("origin");
     const sender = origin && URL.canParse(origin) ? new URL(origin) : undefined;
@@ -52,4 +53,4 @@ export async function POST(request: NextRequest) {
     if (error instanceof SupportError || error instanceof CareerError) return json({ error: error.message }, error.status);
     return error instanceof CanvaError ? failure(error) : json({ error: "La recherche d’événements est momentanément indisponible." }, 503);
   }
-}
+});

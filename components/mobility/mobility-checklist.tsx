@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "../../lib/i18n/client";
 import { ClipboardList } from "lucide-react";
 import type { Ref } from "react";
 import { buildChecklist } from "../../lib/mobility/checklist";
@@ -15,6 +18,7 @@ type ChecklistProps = {
 };
 
 export function MobilityChecklist({ context, completedIds, onCheck, headingRef, celebrate }: ChecklistProps) {
+  const t = useT();
   const groups = context ? buildChecklist(context) : [];
   const completed = new Set(completedIds);
   const tasks = groups.flatMap(({ tasks }) => tasks);
@@ -25,30 +29,28 @@ export function MobilityChecklist({ context, completedIds, onCheck, headingRef, 
     <section className={"module-card " + styles.panel} aria-labelledby="mobility-checklist-title">
       <div className={styles.sectionHeading}>
         <span className="section-icon" data-tone="green"><ClipboardList size={22} aria-hidden="true" /></span>
-        <h2 id="mobility-checklist-title" tabIndex={-1} ref={headingRef}>Ma checklist</h2>
+        <h2 id="mobility-checklist-title" tabIndex={-1} ref={headingRef}>{t("Ma checklist")}</h2>
       </div>
       {context ? (
         <>
           <p className={styles.description}>
-            {context.countryNames[context.profile.destination]} · {mobilityTypes[context.profile.type]} · {formatDuration(context.profile)} · Départ le {formatDeparture(context.profile.departure)}
+            {t(context.countryNames[context.profile.destination])} · {t(mobilityTypes[context.profile.type])} · {t(formatDuration(context.profile, t.locale))}{t(" · Départ le ")}{t(formatDeparture(context.profile.departure, t.formatLocale))}
           </p>
           <div className={styles.progress}>
             <p role="status">
-              <strong>{done} / {tasks.length} tâches cochées</strong>
-              <span>{Math.round(100 * done / tasks.length)} %</span>
+              <strong>{t(done)} / {t(tasks.length)}{t(" tâches cochées")}</strong>
+              <span>{t(Math.round(100 * done / tasks.length))} %</span>
             </p>
-            <progress max={tasks.length} value={done} aria-label="Progression de la checklist" />
+            <progress max={tasks.length} value={done} aria-label={t("Progression de la checklist")} />
           </div>
-          <p className={styles.notice}>
-            Confirmez les formalités auprès de l’autorité de destination, les aides auprès de chaque financeur et les documents auprès de l’organisme d’accueil.
-          </p>
-          <a className="sticker-button mt-3" href="#mobilite-discussion">Consulter les démarches officielles avec Cappy</a>
+          <p className={styles.notice}>{t("Confirmez les formalités auprès de l’autorité de destination, les aides auprès de chaque financeur et les documents auprès de l’organisme d’accueil.")}</p>
+          <a className="sticker-button mt-3" href="#mobilite-discussion">{t("Consulter les démarches officielles avec Cappy")}</a>
           {sources.length > 0 && (
             <details className={styles.sources}>
-              <summary>Ressources officielles à consulter</summary>
+              <summary>{t("Ressources officielles à consulter")}</summary>
               <ul>
                 {sources.map(({ title, url }) => (
-                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{title}</a></li>
+                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{t(title)}</a></li>
                 ))}
               </ul>
             </details>
@@ -56,7 +58,7 @@ export function MobilityChecklist({ context, completedIds, onCheck, headingRef, 
           <div className={styles.taskGroups}>
             {groups.map((group) => (
               <div key={group.id} className={styles.taskGroup}>
-                <h3>{group.title}</h3>
+                <h3>{t(group.title)}</h3>
                 <ul>
                   {group.tasks.map((task) => (
                     <li key={task.id}>
@@ -64,8 +66,8 @@ export function MobilityChecklist({ context, completedIds, onCheck, headingRef, 
                         <input type="checkbox" name={task.id} checked={completed.has(task.id)}
                           onChange={(event) => onCheck(task.id, event.target.checked)} />
                         <span>
-                          <strong>{task.title}</strong>
-                          <span className={styles.taskDetail}>{task.detail}</span>
+                          <strong>{t(task.title)}</strong>
+                          <span className={styles.taskDetail}>{t(task.detail)}</span>
                         </span>
                       </label>
                     </li>
@@ -77,12 +79,12 @@ export function MobilityChecklist({ context, completedIds, onCheck, headingRef, 
           {done === tasks.length && (
             <div className={styles.completion} role="status">
               <CapyMascot size="sm" mood={celebrate ? "celebrating" : "idle"} />
-              <strong>Toutes les tâches de ta checklist sont cochées !</strong>
+              <strong>{t("Toutes les tâches de ta checklist sont cochées !")}</strong>
             </div>
           )}
         </>
       ) : (
-        <p className={styles.description}>Générez votre checklist à partir du dossier pour afficher les tâches et suivre leur progression.</p>
+        <p className={styles.description}>{t("Générez votre checklist à partir du dossier pour afficher les tâches et suivre leur progression.")}</p>
       )}
     </section>
   );

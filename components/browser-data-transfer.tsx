@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import { useRef, useState, type ChangeEvent } from "react";
 import { isRecord } from "../lib/cappy-chat/contract";
@@ -9,6 +11,7 @@ import { getPlanSnapshot, readPlan, savePlan } from "../lib/mobility/storage";
 const maxFileSize = 1024 * 1024;
 
 export function BrowserDataTransfer() {
+  const t = useT();
   const fileInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState("");
   const [importing, setImporting] = useState(false);
@@ -67,14 +70,14 @@ export function BrowserDataTransfer() {
 
   return (
     <details className="capy-panel browser-data-transfer">
-      <summary>Transférer mes données</summary>
-      <p>Exporte ton dossier, ta checklist et ton historique pour les importer depuis un autre navigateur ou une autre adresse CapyCap.</p>
+      <summary>{t("Transférer mes données")}</summary>
+      <p>{t("Exporte ton dossier, ta checklist et ton historique pour les importer depuis un autre navigateur ou une autre adresse CapyCap.")}</p>
       <div>
-        <button className="sticker-button" type="button" onClick={exportData}>Exporter</button>
-        <button className="sticker-button" type="button" disabled={importing} onClick={() => fileInput.current?.click()}>Importer</button>
+        <button className="sticker-button" type="button" onClick={exportData}>{t("Exporter")}</button>
+        <button className="sticker-button" type="button" disabled={importing} onClick={() => fileInput.current?.click()}>{t("Importer")}</button>
         <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(event) => { void importData(event); }} />
       </div>
-      <p role="status">{status}</p>
+      <p role="status">{t(status)}</p>
     </details>
   );
 }

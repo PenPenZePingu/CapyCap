@@ -1,3 +1,4 @@
+import { withLocale } from "../../../../lib/i18n/request";
 import type { NextRequest } from "next/server";
 import { CanvaError, failure, getConfig, json, requestObject, requireSession, sameOrigin } from "../../../../lib/canva/server";
 import { CareerError } from "../../../../lib/career/opportunities";
@@ -11,7 +12,7 @@ import { SupportError } from "../../../../lib/student-support/research";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(request: NextRequest) {
+export const GET = withLocale(async function(request: NextRequest) {
   try {
     requireWatchEnvironment();
     const config = getConfig(request);
@@ -20,9 +21,9 @@ export async function GET(request: NextRequest) {
     return json(await eventsWatch.watchView(config, request.nextUrl.searchParams.get("summary") === "1",
       Number.isSafeInteger(offset) && offset > 0 ? offset : 0));
   } catch (error) { return failure(error); }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withLocale(async function(request: NextRequest) {
   try {
     requireWatchEnvironment();
     const config = getConfig(request);
@@ -58,4 +59,4 @@ export async function POST(request: NextRequest) {
     if (error instanceof SupportError || error instanceof CareerError) return json({ error: error.message }, error.status);
     return failure(error);
   }
-}
+});

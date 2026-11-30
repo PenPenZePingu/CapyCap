@@ -1,3 +1,4 @@
+import { getT } from "../lib/i18n/server";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
@@ -8,6 +9,7 @@ import "./pop-seventies.css";
 import "./chat-ui.css";
 import "./section-cards.css";
 import "./settings.css";
+import { LanguageProvider } from "../lib/i18n/client";
 import { AppShell } from "../components/app-shell";
 
 const bagel = localFont({
@@ -24,16 +26,20 @@ const syne = localFont({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: { default: "CappyCap", template: "%s | CappyCap" },
-  description: "Trouve ton cap, on s’occupe du reste. Ton tableau de bord étudiant.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: { default: "CappyCap", template: "%s | CappyCap" },
+    description: t("Trouve ton cap, on s’occupe du reste. Ton tableau de bord étudiant."),
+  };
+}
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const t = await getT();
   return (
-    <html lang="fr" className={bagel.variable + " " + syne.variable}>
+    <html lang={t.locale} className={bagel.variable + " " + syne.variable}>
       <body>
-        <AppShell>{children}</AppShell>
+        <LanguageProvider initial={t.locale}><AppShell>{children}</AppShell></LanguageProvider>
       </body>
     </html>
   );

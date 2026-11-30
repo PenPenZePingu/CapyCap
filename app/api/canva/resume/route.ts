@@ -1,3 +1,4 @@
+import { withLocale } from "../../../../lib/i18n/request";
 import type { NextRequest } from "next/server";
 import { authorization, readTokens } from "../../../../lib/canva/connection";
 import { designResume, exportResume, prepareResume } from "../../../../lib/canva/resume";
@@ -11,16 +12,16 @@ function protectedConfig(request: NextRequest) {
   return getConfig(request);
 }
 
-export async function GET(request: NextRequest) {
+export const GET = withLocale(async function(request: NextRequest) {
   try {
     const config = protectedConfig(request);
     await requireSession(request, config);
     const tokens = await readTokens(resumeConfig(config));
     return json({ ready: Boolean(tokens && resumeScopes.every((scope) => tokens.scopes.includes(scope))) });
   } catch (error) { return failure(error); }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withLocale(async function(request: NextRequest) {
   try {
     const config = protectedConfig(request);
     sameOrigin(request, config);
@@ -34,4 +35,4 @@ export async function POST(request: NextRequest) {
     if (body.action === "export") return await exportResume(target, session, body.id);
     throw new CanvaError(400, "Action CV inconnue.");
   } catch (error) { return failure(error); }
-}
+});

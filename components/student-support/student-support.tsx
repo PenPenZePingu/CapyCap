@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { useState } from "react";
 import { type MoneyDraft } from "../../lib/student-support/budget";
@@ -11,6 +13,7 @@ const sections = { aids: "Aides", rights: "Droits", budget: "Budget" } as const;
 type Section = keyof typeof sections;
 
 export function StudentSupport() {
+  const t = useT();
   const [section, setSection] = useState<Section>("aids");
   const [shopping, setShopping] = useState(false);
   const [draft, setDraft] = useState<MoneyDraft>(newMoneyDraft);
@@ -29,16 +32,16 @@ export function StudentSupport() {
   }
 
   return <div className={styles.workspace}>
-    <nav className={styles.switch + " " + styles.navigation} aria-label="Aides, droits et budget">
+    <nav className={styles.switch + " " + styles.navigation} aria-label={t("Aides, droits et budget")}>
       {Object.entries(sections).map(([id, label]) => <button type="button" key={id} aria-pressed={section === id}
-        onClick={() => setSection(id as Section)}>{label}</button>)}
+        onClick={() => setSection(id as Section)}>{t(label)}</button>)}
     </nav>
     <div hidden={section !== "aids"}><AidsPanel addToBudget={(label, aidId) => prepare({ label, aidId, type: "income", category: "Bourses et aides" })} /></div>
     <div hidden={section !== "rights"}><RightsPanel /></div>
     <div hidden={section !== "budget"}>
-      <div className={styles.switch + " " + styles.navigation} role="group" aria-label="Outils du budget">
-        <button type="button" aria-pressed={!shopping} onClick={() => setShopping(false)}>Mon budget</button>
-        <button type="button" aria-pressed={shopping} onClick={() => setShopping(true)}>Conseils d’achat</button>
+      <div className={styles.switch + " " + styles.navigation} role="group" aria-label={t("Outils du budget")}>
+        <button type="button" aria-pressed={!shopping} onClick={() => setShopping(false)}>{t("Mon budget")}</button>
+        <button type="button" aria-pressed={shopping} onClick={() => setShopping(true)}>{t("Conseils d’achat")}</button>
       </div>
       <div hidden={shopping}><BudgetPanel key={prefill} draft={draft} setDraft={setDraft} /></div>
       <div hidden={!shopping}><ShoppingPanel openBudget={() => setShopping(false)} /></div>

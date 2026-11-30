@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -18,6 +20,7 @@ export function SuggestionField({ label, name, value, onChange, options, remote,
   label: string; name?: string; value: string; onChange: (value: string) => void; options?: readonly Suggestion[];
   remote?: RemoteOptions; hint?: string; placeholder?: string; chooseOnly?: boolean;
 }) {
+  const t = useT();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -26,6 +29,7 @@ export function SuggestionField({ label, name, value, onChange, options, remote,
   const [request, setRequest] = useState<{ url: string; options: Suggestion[]; failed: boolean }>();
   const [pendingUrl, setPendingUrl] = useState<string>();
   const search = text ?? "";
+  const selectedLabel = options?.find((option) => option.value === value)?.label ?? value;
   const canFetch = remote && (remote.kind === "city" ? search.trim().length >= 2 : true);
   const url = open && canFetch ? "/api/housing/suggestions?" + new URLSearchParams({
     kind: remote.kind, country: remote.country ?? "FR", city: remote.city ?? "",
@@ -88,11 +92,11 @@ export function SuggestionField({ label, name, value, onChange, options, remote,
   return <div className={styles.combo} onBlur={(event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) close();
   }}>
-    <label htmlFor={id}>{label}</label>
+    <label htmlFor={id}>{t(label)}</label>
     <div className={styles.comboInput}>
       <input id={id} ref={input} name={name} role="combobox" aria-autocomplete="list" aria-expanded={open}
         aria-controls={open ? id + "-options" : undefined} aria-activedescendant={activeId}
-        value={chooseOnly ? text ?? value : value} placeholder={placeholder} maxLength={name === "city" ? 64 : 160}
+        value={text ?? (chooseOnly ? t(value) : selectedLabel)} placeholder={t(placeholder)} maxLength={name === "city" ? 64 : 160}
         autoComplete="off" onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={navigate}
         onChange={(event) => {
           setText(event.target.value);
@@ -100,23 +104,23 @@ export function SuggestionField({ label, name, value, onChange, options, remote,
           setActive(-1);
           if (!chooseOnly) onChange(event.target.value);
         }} />
-      <button className={styles.chevron} type="button" tabIndex={-1} aria-label={open ? "Fermer " + label : "Ouvrir " + label}
+      <button className={styles.chevron} type="button" tabIndex={-1} aria-label={t(open ? "Fermer " + label : "Ouvrir " + label)}
         onPointerDown={(event) => event.preventDefault()} onClick={() => {
           if (open) close();
           else { input.current?.focus(); setOpen(true); }
         }}><ChevronDown size={18} aria-hidden="true" /></button>
     </div>
     {open && <div className={styles.dropdown}>
-      <ul id={id + "-options"} role="listbox" aria-label={label}>
+      <ul id={id + "-options"} role="listbox" aria-label={t(label)}>
         {matching.map((item, index) => <li id={id + "-" + index} key={item.value + item.hint + index}
           role="option" aria-selected={index === active} onPointerDown={(event) => event.preventDefault()}
-          onClick={() => select(item)}><MarkedLabel label={item.label} query={search} />
-          {item.hint && <small>{item.hint}</small>}</li>)}
+          onClick={() => select(item)}><MarkedLabel label={t(item.label)} query={search} />
+          {item.hint && <small>{t(item.hint)}</small>}</li>)}
       </ul>
       {!matching.length && <p className={styles.dropdownStatus} role="status">
-        {url && (request?.url !== url || pendingUrl === url) ? "Chargement des suggestions…" :
+        {t(url && (request?.url !== url || pendingUrl === url) ? "Chargement des suggestions…" :
           request?.url === url && request?.failed ? "Suggestions indisponibles. Saisis ta réponse." :
-          url || options ? (chooseOnly ? "Aucun résultat." : "Aucun résultat. Tu peux garder ta saisie.") : hint ?? "Saisis ta réponse."}
+          url || options ? (chooseOnly ? "Aucun résultat." : "Aucun résultat. Tu peux garder ta saisie.") : hint ?? "Saisis ta réponse.")}
       </p>}
     </div>}
   </div>;
@@ -125,6 +129,7 @@ export function SuggestionField({ label, name, value, onChange, options, remote,
 export function MultiField({ label, value, onChange, options, allowOther }: {
   label: string; value: string; onChange: (value: string) => void; options: readonly string[]; allowOther?: boolean;
 }) {
+  const t = useT();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -134,7 +139,7 @@ export function MultiField({ label, value, onChange, options, allowOther }: {
   const items = splitOptions(value);
   const others = items.filter((item) => !options.includes(item));
   const showOther = otherOpen ?? others.length > 0;
-  const suggestions = filterSuggestions(options.map((item) => ({ label: item, value: item })), query);
+  const suggestions = filterSuggestions(options.map((item) => ({ label: t(item), value: item })), query);
   function toggle(item: string) {
     onChange((items.includes(item) ? items.filter((selected) => selected !== item) : [...items, item]).join(", "));
   }
@@ -144,24 +149,22 @@ export function MultiField({ label, value, onChange, options, allowOther }: {
     if (event.key === "Escape" && open) { event.preventDefault(); setOpen(false); setQuery(""); trigger.current?.focus(); }
   }}>
     <button ref={trigger} className={styles.multiTrigger} type="button" aria-expanded={open} aria-controls={open ? id : undefined}
-      onClick={() => { setOpen(!open); setQuery(""); }}>{label}<ChevronDown size={18} aria-hidden="true" /></button>
+      onClick={() => { setOpen(!open); setQuery(""); }}>{t(label)}<ChevronDown size={18} aria-hidden="true" /></button>
     {!!items.length && <div className={styles.chips}>{items.map((item) =>
-      <button key={item} type="button" onClick={() => toggle(item)} aria-label={"Retirer " + item}>{item}<X size={13} aria-hidden="true" /></button>)}</div>}
-    {open && <div id={id} className={styles.dropdown} role="group" aria-label={label}>
-      <label className={styles.dropdownSearch}>Filtrer les choix
-        <input value={query} onChange={(event) => setQuery(event.target.value)}
+      <button key={item} type="button" onClick={() => toggle(item)} aria-label={t("Retirer " + item)}>{t(item)}<X size={13} aria-hidden="true" /></button>)}</div>}
+    {open && <div id={id} className={styles.dropdown} role="group" aria-label={t(label)}>
+      <label className={styles.dropdownSearch}>{t("Filtrer les choix")}<input value={query} onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
       </label>
       <div className={styles.checkOptions}>
         {suggestions.map(({ value: item }) => <label key={item}>
           <input type="checkbox" checked={items.includes(item)} onChange={() => toggle(item)} />
-          <span><MarkedLabel label={item} query={query} /></span>
+          <span><MarkedLabel label={t(item)} query={query} /></span>
         </label>)}
-        {!suggestions.length && <p>Aucun résultat.</p>}
+        {!suggestions.length && <p>{t("Aucun résultat.")}</p>}
         {allowOther && <button type="button" aria-expanded={showOther}
-          onClick={() => { setOtherOpen(!showOther); setOtherDraft(null); }}>Autres besoins à préciser</button>}
-        {allowOther && showOther && <label>Autres besoins
-          <input maxLength={Math.max(0, 300 - items.filter((item) => options.includes(item)).join(", ").length - 2)}
+          onClick={() => { setOtherOpen(!showOther); setOtherDraft(null); }}>{t("Autres besoins à préciser")}</button>}
+        {allowOther && showOther && <label>{t("Autres besoins ")}<input maxLength={Math.max(0, 300 - items.filter((item) => options.includes(item)).join(", ").length - 2)}
             value={otherDraft ?? others.join(", ")} onBlur={() => setOtherDraft(null)} onChange={(event) => {
               setOtherDraft(event.target.value);
               const selected = items.filter((item) => options.includes(item));

@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
+
 
 import { useEffect, useRef, useState } from "react";
 import type { CareerCriteria, Opportunity } from "../../lib/career/contract";
@@ -14,7 +16,7 @@ import { SearchFields } from "./search-fields";
 import { OpportunityMap } from "./opportunity-map";
 import styles from "./career.module.css";
 
-const dateLabel = (date: number) => new Date(date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+const dateLabel = (date: number, locale: string) => new Date(date).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" });
 const summarize = (value: string) => value.replace(/\bhttps?:\/\/\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+?\d[\d .()-]{8,}\d/gi, "").trim();
 const cleaned = (criteria: CareerCriteria) => Object.fromEntries(Object.entries(criteria).filter(([, value]) => value !== "")) as CareerCriteria;
 
@@ -125,19 +127,21 @@ export function useCareerWatch(enabled: boolean) {
 type Watch = ReturnType<typeof useCareerWatch>;
 
 function WatchStatus({ watch }: { watch: Watch }) {
+  const t = useT();
   if (watch.locked) return <div className={styles.stack}>
-    <p>Ouvre ta session propriétaire pour utiliser la veille.</p>
-    <SettingsButton label="Ouvrir les paramètres pour déverrouiller la veille" />
+    <p>{t("Ouvre ta session propriétaire pour utiliser la veille.")}</p>
+    <SettingsButton label={t("Ouvrir les paramètres pour déverrouiller la veille")} />
   </div>;
-  if (watch.problem) return <p role="alert">{watch.problem}</p>;
-  if (!watch.view) return <p role="status">Chargement de la veille…</p>;
-  if (watch.message) return <p role="status">{watch.message}</p>;
+  if (watch.problem) return <p role="alert">{t(watch.problem)}</p>;
+  if (!watch.view) return <p role="status">{t("Chargement de la veille…")}</p>;
+  if (watch.message) return <p role="status">{t(watch.message)}</p>;
   return null;
 }
 
 export function CareerWatchSearch({ watch, initialCriteria, showResults }: {
   watch: Watch; initialCriteria: CareerCriteria; showResults: () => void;
 }) {
+  const t = useT();
   const { view, unlocked, busy, stopping, setView, setOffset, setMessage, mutate, searchNow, activate, deactivate } = watch;
   const workspace = useWorkspace();
   const [draft, setCriteria] = useState<CareerCriteria>();
@@ -168,8 +172,8 @@ export function CareerWatchSearch({ watch, initialCriteria, showResults }: {
         onChange={(event) => {
           if (event.target.checked) start(criteria);
           else void deactivate();
-        }} /> Activer la veille stages et emplois</label>
-      <label>Fréquence de la veille<select value={view.frequency} disabled={busy || stopping} onChange={(event) => {
+        }} />{t(" Activer la veille stages et emplois")}</label>
+      <label>{t("Fréquence de la veille")}<select value={view.frequency} disabled={busy || stopping} onChange={(event) => {
         const frequency = Number(event.target.value);
         if (!isWatchFrequency(frequency)) return;
         void mutate(async (signal) => {
@@ -181,43 +185,41 @@ export function CareerWatchSearch({ watch, initialCriteria, showResults }: {
         });
       }}>
         {watchFrequencies.map((frequency) => <option key={frequency} value={frequency}>
-          {frequency === 60 ? "Toutes les heures" : `Toutes les ${watchFrequencyLabel(frequency)}`}
+          {t(frequency === 60 ? "Toutes les heures" : `Toutes les ${watchFrequencyLabel(frequency)}`)}
         </option>)}
       </select></label>
-      <p>{view.active ? "Veille active" : "Veille en pause"} · Fréquence prévue {watchFrequencyLabel(view.frequency)}.</p>
-      {view.active && view.configured && view.nextAt > 0 && <p>Prochaine recherche prévue le {dateLabel(view.nextAt)}.</p>}
-      {!view.configured && <p>Le déclencheur automatique reste à configurer. Tu peux déjà utiliser « Chercher maintenant ».</p>}
+      <p>{t(view.active ? "Veille active" : "Veille en pause")}{t(" · Fréquence prévue ")}{t(watchFrequencyLabel(view.frequency))}.</p>
+      {view.active && view.configured && view.nextAt > 0 && <p>{t("Prochaine recherche prévue le ")}{t(dateLabel(view.nextAt, t.formatLocale))}.</p>}
+      {!view.configured && <p>{t("Le déclencheur automatique reste à configurer. Tu peux déjà utiliser « Chercher maintenant ».")}</p>}
       {view.configured && view.active && !view.runs.some((run) => run.mode === "scheduled") &&
-        <p>En attente de la première recherche automatique confirmée.</p>}
-      {view.active && <button type="button" disabled={busy} onClick={() => { showResults(); void mutate(searchNow); }}>Chercher maintenant</button>}
+        <p>{t("En attente de la première recherche automatique confirmée.")}</p>}
+      {view.active && <button type="button" disabled={busy} onClick={() => { showResults(); void mutate(searchNow); }}>{t("Chercher maintenant")}</button>}
       <details open={!view.active}>
-        <summary>Configurer ce que Cappy recherche</summary>
-        <label>Comment veux-tu que je cherche ?
-          <select value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as typeof mode); setConsent(false); }}>
-            <option value="criteria">J’ai des critères précis</option>
-            <option value="profile">Propose-moi des offres adaptées à mon profil</option>
+        <summary>{t("Configurer ce que Cappy recherche")}</summary>
+        <label>{t("Comment veux-tu que je cherche ?")}<select value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as typeof mode); setConsent(false); }}>
+            <option value="criteria">{t("J’ai des critères précis")}</option>
+            <option value="profile">{t("Propose-moi des offres adaptées à mon profil")}</option>
           </select>
         </label>
         {mode === "profile" && <>
           <label className={styles.check}><input type="checkbox" checked={includeProfile} disabled={busy}
-            onChange={(event) => { setIncludeProfile(event.target.checked); setConsent(false); }} /> Utiliser mon profil professionnel enregistré</label>
-          <label>CV déjà enregistré<select value={cv} disabled={busy} onChange={(event) => { setCv(event.target.value); setConsent(false); }}>
-            <option value="">Aucun CV ajouté</option>
-            {cvs.map((document) => <option key={document.id} value={document.id}>{document.draft.title}</option>)}
+            onChange={(event) => { setIncludeProfile(event.target.checked); setConsent(false); }} />{t(" Utiliser mon profil professionnel enregistré")}</label>
+          <label>{t("CV déjà enregistré")}<select value={cv} disabled={busy} onChange={(event) => { setCv(event.target.value); setConsent(false); }}>
+            <option value="">{t("Aucun CV ajouté")}</option>
+            {cvs.map((document) => <option key={document.id} value={document.id}>{t(document.draft.title)}</option>)}
           </select></label>
         </>}
-        <label>{mode === "profile" ? "Précisions sur mon parcours ou mes préférences" : "Décris à Cappy ce que tu cherches"}
+        <label>{t(mode === "profile" ? "Précisions sur mon parcours ou mes préférences" : "Décris à Cappy ce que tu cherches")}
           <textarea value={text} disabled={busy} maxLength={1500} onChange={(event) => { setText(event.target.value); setConsent(false); }}
-            placeholder="Par exemple, un stage en analyse de données, en France ou en Belgique." />
+            placeholder={t("Par exemple, un stage en analyse de données, en France ou en Belgique.")} />
         </label>
-        <label className={styles.check}><input type="checkbox" checked={consent} disabled={busy} onChange={(event) => setConsent(event.target.checked)} />
-          J’autorise Groq à proposer des critères à partir des informations choisies.</label>
+        <label className={styles.check}><input type="checkbox" checked={consent} disabled={busy} onChange={(event) => setConsent(event.target.checked)} />{t("J’autorise Groq à proposer des critères à partir des informations choisies.")}</label>
         <button type="button" disabled={busy || !consent || !(text.trim() || (mode === "profile" && evidence))}
           onClick={() => void mutate(async (signal) => {
             const next = await watchApi<{ criteria: CareerCriteria }>({ action: "suggest", mode, consent, text: summarize(text), evidence }, "", signal);
             setCriteria(next.criteria);
             setMessage("Critères proposés. Relis-les avant d’activer la veille.");
-          })}>Cappy, propose des critères</button>
+          })}>{t("Cappy, propose des critères")}</button>
         <SearchFields criteria={criteria} set={setCriteria} search={start} busy={busy}
           submitLabel={view.active ? "Appliquer les critères à la veille" : "Enregistrer et activer la veille"} busyLabel="Mise à jour…" />
       </details>
@@ -227,16 +229,17 @@ export function CareerWatchSearch({ watch, initialCriteria, showResults }: {
 export function CareerWatchResults({ watch, select, showStatus }: {
   watch: Watch; select: (offer: Opportunity) => void; showStatus: boolean;
 }) {
+  const t = useT();
   const workspace = useWorkspace();
   const { view, unlocked, busy, offset, setView, setOffset, mutate, seen } = watch;
   if (!unlocked || !view) return showStatus ? <WatchStatus watch={watch} /> : null;
   return <div className={styles.stack}>
       {showStatus && <WatchStatus watch={watch} />}
-      <h3>Offres trouvées par la veille</h3>
-      {view.unread > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer les nouvelles offres comme vues</button>}
-      {view.unread === 0 && view.unreadRuns > 0 && <button type="button" disabled={busy} onClick={seen}>Marquer l’activité comme vue</button>}
+      <h3>{t("Offres trouvées par la veille")}</h3>
+      {view.unread > 0 && <button type="button" disabled={busy} onClick={seen}>{t("Marquer les nouvelles offres comme vues")}</button>}
+      {view.unread === 0 && view.unreadRuns > 0 && <button type="button" disabled={busy} onClick={seen}>{t("Marquer l’activité comme vue")}</button>}
       {(view.runs.length > 0 || view.offers.length > 0) && <OpportunityMap offers={view.offers.map(({ offer }) => offer)} />}
-      {!view.offers.length ? <p>La veille n’a encore enregistré aucune offre vérifiée.</p> : <div className={styles.gallery}>
+      {!view.offers.length ? <p>{t("La veille n’a encore enregistré aucune offre vérifiée.")}</p> : <div className={styles.gallery}>
         {view.offers.map(({ offer, criteria: matched }, index) => {
           const favorite = Object.hasOwn(workspace.favorites, favoriteKey("career", offer.id));
           return <OpportunityCard key={offer.id} offer={offer} index={index + 1} favorite={favorite}
@@ -250,11 +253,10 @@ export function CareerWatchResults({ watch, select, showStatus }: {
           const offers = [...new Map([...view.offers, ...page.offers].map((item) => [item.offer.id, item])).values()];
           setView({ ...page, offers });
           setOffset(Math.max(view.offers.length, offset) + page.offers.length);
-        })}>Voir les offres précédentes</button>}
-      {view.runs.length > 0 && <details><summary>Activité récente de Cappy</summary>
+        })}>{t("Voir les offres précédentes")}</button>}
+      {view.runs.length > 0 && <details><summary>{t("Activité récente de Cappy")}</summary>
         <ul>{view.runs.map(({ at, found, added, notice, mode }) => <li key={at}>
-          {dateLabel(at)} · {mode === "scheduled" ? "Recherche automatique" : "Recherche manuelle"} · {found} offres vérifiées, {added} nouvelles
-          {notice && <p>{notice}</p>}
+          {t(dateLabel(at, t.formatLocale))} · {t(mode === "scheduled" ? "Recherche automatique" : "Recherche manuelle")} · {t(found)}{t(" offres vérifiées, ")}{t(added)}{t(" nouvelles ")}{notice && <p>{t(notice)}</p>}
         </li>)}</ul>
       </details>}
   </div>;
